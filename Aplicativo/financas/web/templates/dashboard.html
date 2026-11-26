@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Painel · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>{{ d.greeting }} 👋</h1>
+  {% if d.phrase %}{% set saved = 'guardou' in d.phrase %}<div class="phrase {{ '' if saved else 'bad' }}">{{ '🎉' if saved else '😬' }} {{ d.phrase }}</div>{% endif %}
+</header>
+{% include "_period.html" %}
+
+<section class="kpis">
+  {% for k in d.kpis %}
+  <div class="card kpi" title="Fonte: {{ k.source }}">
+    <span class="kpi-icon">{{ k.label|kpi_emoji }}</span>
+    <span class="label">{{ k.label }}</span>
+    {% if k.value is none %}<span class="value small-value">—</span>
+    {% elif k.kind == 'percent' %}<span class="value small-value">{{ k.value|pct }}</span>
+    {% elif k.kind == 'months' %}<span class="value small-value">{{ '%.1f'|format(k.value)|replace('.', ',') }} meses</span>
+    {% else %}<span class="value small-value {{ 'neg' if k.kind == 'expense' }}" data-count="{{ k.value }}">{{ k.value|brl }}</span>{% endif %}
+    {% if k.delta is not none and k.delta != 0 %}
+      {% set good = k.delta > 0 %}
+      <span class="trend {{ 'good' if good else 'bad' }}">
+        {% if k.kind == 'percent' %}{{ '▲' if good else '▼' }} {{ '%+.1f'|format(k.delta * 100)|replace('.', ',') }} p.p.
+        {% elif k.kind == 'expense' %}{{ '▼' if good else '▲' }} {% if k.change is not none %}{{ (k.change * 100)|abs|round(1)|string|replace('.', ',') }}%{% else %}{{ k.delta|abs|brl }}{% endif %} {{ 'a menos' if good else 'a mais' }}
+        {% else %}{{ '▲' if good else '▼' }} {{ k.delta|abs|brl }}{% if k.change is not none %} ({{ (k.change * 100)|round(1)|string|replace('.', ',') }}%){% endif %}{% endif %}
+      </span>
+    {% elif k.delta == 0 %}<span class="trend flat">= igual ao anterior</span>{% endif %}
+    {% if k.hint %}<span class="muted small">{{ k.hint }}</span>{% endif %}
+    {% if k.spark %}<svg class="spark" viewBox="0 0 120 30" preserveAspectRatio="none"><path d="{{ k.spark }}" class="{{ 'neg-stroke' if k.kind == 'expense' else 'pos-stroke' }}"/></svg>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="card kpi" title="Fonte: patrimony.build_overview (ativos marcados como reserva)">
+    <span class="kpi-icon">🛟</span>
+    <span class="label">Reserva de emergência</span>
+    <span class="value small-value" data-count="{{ d.reserve_milli }}">{{ d.reserve_milli|brl }}</span>
+    {% if d.reserve_goal_milli %}
+      {% set ratio = d.reserve_milli / d.reserve_goal_milli %}
+      <div class="bar"><span style="width: {{ [ratio * 100, 100]|min }}%"></span></div>
+      <span class="muted small">{{ '✅' if ratio >= 1 else '🚧' }} {{ '%.0f'|format(ratio * 100) }}% da meta de {{ d.reserve_goal_milli|brl }}</span>
+    {% else %}<span class="muted small"><a href="{{ url_for('goals_page') }}">defina a meta</a></span>{% endif %}
+  </div>
+</section>
+
+{% if d.alerts %}
+<section class="card alerts">
+  <h2>🔔 Atenção</h2>
+  {% set icons = {'duplicate': '🔁', 'imports': '📥', 'unlinked': '🔗', 'quality': '🧹', 'stale': '📅'} %}
+  {% set links = {'over_budget': ('budget_page', 'Ver orçamento'), 'imports': ('import_page', 'Revisar agora'), 'unlinked': ('patrimony', 'Ligar'), 'quality': ('quality', 'Resolver'), 'stale': ('balances', 'Atualizar saldos'), 'duplicate': ('entries', 'Ver lançamentos')} %}
+  <ul class="alert-list">{% for a in d.alerts %}
+    <li><span class="emoji">{{ a.category|cat_emoji if a.kind == 'over_budget' else icons[a.kind] }}</span><span>{{ a.text }}</span>
+      {% if a.kind in links %}<a class="btn small {{ 'primary' if a.kind == 'imports' }}" href="{{ url_for(links[a.kind][0]) }}">{{ links[a.kind][1] }}</a>{% endif %}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="grid-2">
+  <div class="card chart-card wide"><h2>💵 Receitas × gastos</h2><div class="chart" id="ch-monthly"></div></div>
+  <div class="card chart-card"><h2>🍩 Para onde foi o dinheiro</h2><div class="chart" id="ch-categories"></div></div>
+  <div class="card chart-card"><h2>🏃 Ritmo de gastos × orçamento ({{ sel.current.label }})</h2><div class="chart" id="ch-pace"></div></div>
+  <div class="card chart-card"><h2>🏆 Top 10 itens</h2><div class="chart" id="ch-items"></div></div>
+  <div class="card chart-card"><h2>🧠 Gastos por motivo</h2><div class="chart" id="ch-motives"></div></div>
+  <div class="card chart-card"><h2>📆 Gastos por dia da semana</h2><div class="chart" id="ch-weekday"></div></div>
+  <div class="card chart-card"><h2>🏦 Evolução do patrimônio</h2><div class="chart" id="ch-worth"></div></div>
+  <div class="card chart-card wide"><h2>🗓️ Calendário de gastos</h2><div class="chart short" id="ch-calendar"></div></div>
+</section>
+<p class="muted small">Todos os números vêm de consultas sobre lançamentos confirmados e já ocorridos; transferências entre suas contas não entram em receitas nem gastos.</p>
+<script type="application/json" id="chart-data">{{ d.charts|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/echarts-5.5.1/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.renderCharts = function () {
+    const c = JSON.parse(document.getElementById("chart-data").textContent);
+    Charts.monthly("ch-monthly", c.monthly);
+    Charts.donut("ch-categories", c.categories);
+    Charts.pace("ch-pace", c.pace);
+    Charts.hbars("ch-items", c.top_items);
+    Charts.hbars("ch-motives", c.motives);
+    Charts.bars("ch-weekday", c.weekday);
+    Charts.stacked("ch-worth", c.net_worth);
+    Charts.calendar("ch-calendar", c.calendar);
+  };
+  window.renderCharts();
+</script>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Finanças{% endblock %}</title>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark"; document.documentElement.dataset.privacy = localStorage.getItem("privacy") || "off"; } catch (e) {}</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">💜 Finanças</div>
+    <nav>
+      {% for endpoint, key, label, icon, badge in [
+        ('dashboard_page', 'dashboard', 'Painel', '📊', none), ('entries', 'entries', 'Lançamentos', '📋', none),
+        ('budget_page', 'budget', 'Orçamento', '🎯', none), ('goals_page', 'goals', 'Metas', '🏁', none), ('simulators_page', 'simulators', 'Simuladores', '🧮', none),
+        ('patrimony', 'patrimony', 'Patrimônio', '💰', badges.get('unlinked')), ('import_page', 'import', 'Importar', '📥', badges.get('imports')),
+        ('import_history', 'history', 'Importações', '🗂️', none), ('quality', 'quality', 'Qualidade dos dados', '🧹', badges.get('alerts')), ('lists_page', 'lists', 'Categorias', '🏷️', none)] %}
+      <a href="{{ url_for(endpoint) }}" class="{{ 'active' if active == key }}"><span class="nav-icon">{{ icon }}</span>{{ label }}{% if badge %}<span class="nav-badge">{{ badge }}</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+    <button type="button" class="btn small privacy-toggle" id="privacy-toggle" title="Ocultar valores para mostrar a tela a outras pessoas">👁️ Ocultar valores</button>
+    <button type="button" class="btn small theme-toggle" id="theme-toggle">🌙 / ☀️ Tema</button>
+  </aside>
+  <main class="content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="flash {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    (function () {
+      const button = document.getElementById("privacy-toggle"), root = document.documentElement;
+      const paint = () => { button.textContent = root.dataset.privacy === "on" ? "🙈 Mostrar valores" : "👁️ Ocultar valores"; };
+      paint();
+      button.addEventListener("click", () => {
+        root.dataset.privacy = root.dataset.privacy === "on" ? "off" : "on";
+        try { localStorage.setItem("privacy", root.dataset.privacy); } catch (e) {}
+        paint();
+      });
+    })();
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      if (window.renderCharts) window.renderCharts();
+    });
+  </script>
+  <script>
+    // Count-up for money values; ends on the exact server-rendered text.
+    (function () {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+      document.querySelectorAll("[data-count]").forEach((el) => {
+        const target = Number(el.dataset.count) / 1000, final = el.textContent, start = performance.now();
+        if (!isFinite(target)) return;
+        const step = (now) => {
+          const t = Math.min((now - start) / 800, 1), eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = t < 1 ? brl.format(target * eased) : final;
+          if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

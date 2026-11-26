@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Importações · Finanças{% endblock %}
+{% block content %}
+{% set status_labels = {'pending': '⏳ Aguardando revisão', 'active': '✅ Confirmado', 'undone': '↩️ Desfeito', 'discarded': '🗑️ Descartado'} %}
+<header class="page-head">
+  <h1>🗂️ Importações</h1>
+  <p class="muted">Cada envio de extratos vira um lote. Um lote confirmado pode ser desfeito inteiro.</p>
+</header>
+{% if not batches %}
+  <section class="card empty"><h2>Nenhuma importação ainda</h2><p class="muted"><a href="{{ url_for('import_page') }}">Importe seus primeiros extratos</a>.</p></section>
+{% else %}
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Lote</th><th>Enviado em</th><th>Situação</th><th>Arquivos</th><th class="num">Linhas</th><th class="num">Lançados</th><th class="num">Já na planilha</th><th></th></tr></thead>
+    <tbody>{% for b in batches %}
+      <tr>
+        <td><a href="{{ url_for('import_review', batch_id=b.id) }}">{{ b.id }}</a></td>
+        <td>{{ b.created_at|br_date }} {{ b.created_at[11:16] }}</td>
+        <td><span class="pill {{ b.status }}">{{ status_labels[b.status] }}</span></td>
+        <td class="wrap">{{ (b.files or '').replace(',', ', ') }}</td>
+        <td class="num">{{ b.lines }}</td><td class="num">{{ b.entries }}</td><td class="num">{{ b.matches }}</td>
+        <td>
+          {% if b.status == 'pending' %}<a class="btn small" href="{{ url_for('import_review', batch_id=b.id) }}">Revisar</a>
+          {% elif b.status == 'active' %}
+          <form method="post" action="{{ url_for('import_undo', batch_id=b.id) }}" onsubmit="return confirm('Desfazer o lote {{ b.id }}? Os lançamentos dele serão removidos (um backup é feito antes).')">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button class="btn small danger">Desfazer</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

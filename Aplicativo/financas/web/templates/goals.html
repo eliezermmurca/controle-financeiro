@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Metas · Finanças{% endblock %}
+{% block content %}
+{% macro input(key) %}
+  {% set f = fields[key] %}
+  <label class="field-inline">{{ f.label }}{% if f.kind == 'percent' %} (%){% endif %}
+    <input type="text" name="{{ key }}" value="{{ shown[key] }}" {{ 'inputmode=decimal' if f.kind != 'text' }}>
+  </label>
+{% endmacro %}
+<header class="page-head">
+  <h1>🏁 Metas</h1>
+  <p class="muted">Todas as premissas ficam visíveis e editáveis. Os valores do patrimônio e das médias vêm do banco.</p>
+</header>
+
+{% macro goal_form(goal=none) %}
+  <form method="post" action="{{ url_for('goal_save', goal_id=goal.row.id) if goal else url_for('goal_save') }}" class="sim-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label class="field-inline">Emoji<input type="text" name="icon" value="{{ goal.row.icon if goal else '🎯' }}" maxlength="4"></label>
+    <label class="field-inline">Nome<input type="text" name="name" value="{{ goal.row.name if goal else '' }}" placeholder="ex.: Viagem, Carro, Notebook" required></label>
+    <label class="field-inline">Valor da meta (R$)<input type="text" name="target_milli" value="{{ goal.row.target_milli|money_input if goal else '' }}" inputmode="decimal" required></label>
+    <label class="field-inline">Data alvo<input type="date" name="target_date" value="{{ (goal.row.target_date or '') if goal else '' }}"></label>
+    <label class="field-inline">Já guardado (R$)<input type="text" name="saved_milli" value="{{ goal.row.saved_milli|money_input if goal else '' }}" inputmode="decimal"></label>
+    <label class="field-inline">Guardar por mês (R$)<input type="text" name="monthly_plan_milli" value="{{ goal.row.monthly_plan_milli|money_input if goal else '' }}" inputmode="decimal"></label>
+    <label class="field-inline">Ou usar o saldo de um ativo
+      <select name="asset_id"><option value="">— valor manual —</option>{% for a in assets %}<option value="{{ a.id }}" {{ 'selected' if goal and goal.row.asset_id == a.id }}>{{ a.asset_class|class_emoji }} {{ a.name }}</option>{% endfor %}</select></label>
+    <div class="actions"><button class="btn primary">{{ 'Salvar' if goal else '➕ Criar meta' }}</button></div>
+  </form>
+{% endmacro %}
+<section class="card" id="objetivos">
+  <h2>🎯 Seus objetivos</h2>
+  {% for o in objectives %}
+  <div class="goal-card {{ 'done' if o.row.done_at }}">
+    <span class="icon">{{ o.row.icon }}</span>
+    <div>
+      <strong>{{ o.row.name }}</strong>
+      {% if o.row.done_at %}<span class="pill rule">✅ concluída</span>{% elif o.on_track is true %}<span class="pill rule">🟢 no ritmo</span>{% elif o.on_track is false %}<span class="pill review">🟡 abaixo do ritmo</span>{% endif %}
+      <div class="bar {{ 'ok' if o.progress >= 1 }}"><span style="width: {{ o.progress * 100 }}%"></span></div>
+      <div class="goal-meta">
+        <span>{{ o.current_milli|brl }} de {{ o.row.target_milli|brl }} ({{ '%.0f'|format(o.progress * 100) }}%)</span>
+        {% if o.months_left is not none %}<span>📅 {{ o.row.target_date|br_date }} · faltam {{ o.months_left }} meses</span>{% endif %}
+        {% if o.needed_milli is not none %}<span>🐷 precisa guardar {{ o.needed_milli|brl }}/mês</span>{% endif %}
+        {% if o.row.monthly_plan_milli %}<span>💪 você planeja {{ o.row.monthly_plan_milli|brl }}/mês{% if o.eta_months is not none %} → chega em {{ o.eta_months }} meses{% endif %}</span>{% endif %}
+      </div>
+      <details><summary class="muted small">✏️ Editar</summary>{{ goal_form(o) }}</details>
+    </div>
+    <div class="nowrap">
+      <form method="post" action="{{ url_for('goal_save', goal_id=o.row.id) }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="{{ 'reabrir' if o.row.done_at else 'concluir' }}"><button class="btn small">{{ '↩️ Reabrir' if o.row.done_at else '🏆 Concluir' }}</button></form>
+      <form method="post" action="{{ url_for('goal_save', goal_id=o.row.id) }}" class="inline" onsubmit="return confirm('Excluir esta meta?')"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="excluir"><button class="btn small danger">🗑️</button></form>
+    </div>
+  </div>
+  {% else %}<p class="muted">Nenhuma meta ainda. Crie a primeira abaixo 👇</p>{% endfor %}
+  <details {{ 'open' if not objectives }}><summary class="muted">➕ Nova meta</summary>{{ goal_form() }}</details>
+  <p class="muted small">"Precisa guardar" considera seu dinheiro rendendo 100% do CDI dos últimos 12 meses.</p>
+</section>
+
+<section class="grid-2">
+  <form method="post" class="card" id="metas">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ancora" value="#metas">
+    <h2>🛟 Reserva de emergência</h2>
+    {% set goal = g.cfg.reserve_goal %}
+    <p class="big">{{ g.reserve_milli|brl }} <span class="muted small">{% if goal %}de {{ goal|brl }}{% endif %}</span></p>
+    {% if goal %}<div class="bar"><span style="width: {{ [g.reserve_milli / goal * 100, 100]|min }}%"></span></div>
+    <p class="muted small">{{ '%.0f'|format(g.reserve_milli / goal * 100) }}% da meta{% if g.reserve_milli < goal %} · faltam {{ (goal - g.reserve_milli)|brl }}{% endif %}</p>{% endif %}
+    <div class="form-stack">{{ input('reserve_goal') }}{{ input('user_name') }}{{ input('cycle_fallback_day') }}</div>
+    <button class="btn small">Salvar</button>
+  </form>
+
+  <form method="post" class="card" id="economia">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ancora" value="#economia">
+    <h2>🐷 Meta de economia mensal</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Mês</th><th class="num">Resultado</th><th>Meta</th></tr></thead>
+      <tbody>{% for label, value in g.savings %}
+        <tr><td>{{ label }}</td><td class="num {{ 'pos' if value >= 0 else 'neg' }}">{{ value|brl }}</td>
+          <td>{% if g.cfg.savings_goal %}{% if value >= g.cfg.savings_goal %}<span class="pill rule">✅ atingida</span>{% else %}<span class="pill review">🚧 abaixo</span>{% endif %}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="chart short" id="ch-savings"></div>
+    <script type="application/json" id="savings-data">{{ {'labels': g.savings|map(attribute=0)|list, 'values': g.savings|map(attribute=1)|map('int')|list, 'goal': g.cfg.savings_goal}|tojson }}</script>
+    <div class="form-stack">{{ input('savings_goal') }}</div>
+    <button class="btn small">Salvar</button>
+  </form>
+</section>
+
+<form method="post" class="card" id="aposentadoria">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ancora" value="#aposentadoria">
+  <h2>🏖️ Aposentadoria</h2>
+  <div class="sim">
+    <div class="form-stack">
+      <p class="muted small">Patrimônio atual (do banco): <strong>{{ g.net_worth_milli|brl }}</strong></p>
+      {{ input('ret_current_age') }}{{ input('ret_target_age') }}{{ input('ret_target_income') }}
+      {{ input('ret_contribution') }}{{ input('ret_contribution_growth') }}{{ input('ret_real_return') }}{{ input('ret_withdrawal_rate') }}
+      <button class="btn small">Recalcular e salvar</button>
+    </div>
+    <div>
+      {% if g.retirement %}
+        {% set r = g.retirement %}
+        <div class="kpis compact">
+          <div class="kpi"><span class="label">Capital necessário</span><span class="value small-value">{{ r.required_capital_milli|brl }}</span><span class="muted small">renda × 12 ÷ taxa de retirada</span></div>
+          <div class="kpi"><span class="label">Aos {{ g.retirement_input.target_age }} anos</span><span class="value small-value">{{ r.capital_at_target_milli|brl }}</span></div>
+          <div class="kpi"><span class="label">Total aportado até lá</span><span class="value small-value">{{ r.total_contributed_milli|brl }}</span><span class="muted small">aporte sobe {{ shown['ret_contribution_growth'] }}% ao ano</span></div>
+          <div class="kpi"><span class="label">Meta atingida aos</span><span class="value small-value">{{ (r.age_reached ~ ' anos') if r.age_reached else 'não até 80' }}</span></div>
+        </div>
+        <div class="chart" id="ch-retirement"></div>
+        <p class="muted small">Valores em dinheiro de hoje (rendimento real, acima da inflação). Aporte no fim de cada mês, juros compostos mensais equivalentes.</p>
+      {% else %}<p class="muted">Informe uma taxa de retirada maior que zero.</p>{% endif %}
+    </div>
+  </div>
+</form>
+
+<form method="post" class="card" id="compra">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="ancora" value="#compra">
+  <h2>🚗 Simulador de compra (ex.: carro)</h2>
+  {% set p = g.purchase %}
+  <div class="sim">
+    <div class="form-stack">
+      {{ input('buy_down_payment') }}{{ input('buy_installment') }}{{ input('buy_ipva') }}{{ input('buy_insurance') }}{{ input('buy_maintenance') }}{{ input('buy_fuel') }}
+      <p class="muted small">Renda e gasto mensais: {{ g.averages_note }} — {{ g.purchase_input.net_income_milli|brl }} e {{ g.purchase_input.monthly_expense_milli|brl }}. Reserva atual: {{ g.purchase_input.reserve_milli|brl }}.</p>
+      <button class="btn small">Recalcular e salvar</button>
+    </div>
+    <div>
+      <div class="kpis compact">
+        <div class="kpi"><span class="label">Custo mensal</span><span class="value small-value">{{ p.monthly_cost_milli|brl }}</span></div>
+        <div class="kpi"><span class="label">Resultado mensal</span><span class="value small-value">{{ p.result_before_milli|brl }} → {{ p.result_after_milli|brl }}</span></div>
+        <div class="kpi"><span class="label">Taxa de poupança</span><span class="value small-value">{{ p.savings_rate_before|pct if p.savings_rate_before is not none else '—' }} → {{ p.savings_rate_after|pct if p.savings_rate_after is not none else '—' }}</span></div>
+        <div class="kpi"><span class="label">% da renda líquida</span><span class="value small-value">{{ p.share_of_income|pct if p.share_of_income is not none else '—' }}</span></div>
+        <div class="kpi"><span class="label">Reserva após a entrada</span><span class="value small-value">{{ p.reserve_after_milli|brl }}</span></div>
+      </div>
+      <ul class="plain">{% for w in p.warnings %}<li class="warn-text">⚠️ {{ w }}</li>{% else %}<li class="muted">👍 Sem alertas com estas premissas.</li>{% endfor %}</ul>
+      <p class="muted small">Alerta acima de 15% (atenção) e 20% (risco) da renda líquida, ou reserva abaixo da meta.</p>
+    </div>
+  </div>
+</form>
+{% if g.retirement %}
+<script type="application/json" id="projection-data">{{ {'ages': g.retirement.projection|map(attribute=0)|list, 'values': g.retirement.projection|map(attribute=1)|map('int')|list, 'required': g.retirement.required_capital_milli, 'contributions': g.retirement.contributions|map(attribute=1)|map('int')|list}|tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/echarts-5.5.1/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.renderCharts = function () {
+    const s = JSON.parse(document.getElementById("savings-data").textContent);
+    Charts.goal("ch-savings", { labels: s.labels, values: s.values.map((v) => v / 1000), goal: s.goal / 1000 });
+    const el = document.getElementById("projection-data");
+    if (!el) return;
+    const p = JSON.parse(el.textContent);
+    Charts.projection("ch-retirement", { ages: p.ages, values: p.values.map((v) => v / 1000), required: p.required / 1000,
+      contributions: [...p.contributions.map((v) => v / 1000), null] });
+  };
+  window.renderCharts();
+</script>
+{% endblock %}

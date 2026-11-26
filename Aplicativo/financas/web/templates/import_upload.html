@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Importar · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>📥 Importar extratos</h1>
+  <p class="muted">Arraste os CSVs do Nubank (cartão e conta). Nada é gravado nos lançamentos antes de você revisar e confirmar.</p>
+</header>
+
+{% if pending %}
+<section class="card">
+  <h2>⏳ Importações aguardando revisão</h2>
+  <ul class="plain">
+    {% for b in pending %}<li><a href="{{ url_for('import_review', batch_id=b.id) }}">Lote {{ b.id }}</a> <span class="muted">· {{ b.files }} · {{ b.lines }} linhas</span></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<form class="card dropzone" id="dropzone" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <p class="drop-title">📂 Solte os arquivos .csv aqui</p>
+  <p class="muted">ou</p>
+  <input type="file" name="files" id="files" accept=".csv" multiple>
+  <button type="submit" class="btn primary">Enviar para revisão</button>
+</form>
+
+<section class="card">
+  <h2>🪪 Seus nomes nos extratos</h2>
+  <p class="muted">Pix enviados para estes nomes viram transferência entre suas contas; Pix recebidos deles são sugeridos como salário.</p>
+  {% if not aliases %}<p class="warn-text">Nenhum nome cadastrado: transferências para você mesmo não serão reconhecidas.</p>{% endif %}
+  <ul class="plain">
+    {% for name in aliases %}
+    <li>{{ name }}
+      <form method="post" action="{{ url_for('import_aliases') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="link" name="remove" value="{{ name }}">remover</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('import_aliases') }}" class="row-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="text" name="name" placeholder="Nome como aparece no extrato" maxlength="120">
+    <button class="btn">Adicionar</button>
+  </form>
+</section>
+
+<script>
+  const zone = document.getElementById("dropzone");
+  const input = document.getElementById("files");
+  ["dragenter", "dragover"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", ev => { input.files = ev.dataTransfer.files; zone.submit(); });
+</script>
+{% endblock %}

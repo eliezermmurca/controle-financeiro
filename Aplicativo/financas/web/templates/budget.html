@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Orçamento · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>🎯 Orçamento</h1>
+  <p class="muted">Limite mensal por categoria. Em intervalos de vários períodos, o limite é multiplicado pela quantidade ({{ b.factor }}).</p>
+</header>
+{% include "_period.html" %}
+
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <h2>📊 Orçado × realizado</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Categoria</th><th class="num">Limite mensal</th><th class="num">Limite no período</th><th class="num">Gasto</th><th>Uso</th></tr></thead>
+    <tbody>{% for line in b.lines %}
+      {% set limit = b.limits.get(line.category) %}
+      <tr>
+        <td>{{ line.category|cat_emoji }} {{ line.category }}</td>
+        <td class="num">{% if line.category in b.categories %}<input type="text" name="limite-{{ line.category }}" value="{{ (-limit)|money_input if limit is not none else '' }}" class="w-amount" inputmode="decimal" placeholder="sem limite">{% endif %}</td>
+        <td class="num">{{ line.limit_milli|brl if line.limit_milli is not none else '' }}</td>
+        <td class="num neg">{{ line.actual_milli|brl }}</td>
+        <td class="usage">
+          {% if line.used is not none %}
+            <div class="bar {{ 'over' if line.used > 1 else 'near' if line.used > 0.8 }}"><span style="width: {{ [line.used * 100, 100]|min }}%"></span></div>
+            <span class="small">{{ '%.0f'|format(line.used * 100) }}%</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <details class="add-limit">
+    <summary class="muted small">Adicionar limite para outra categoria</summary>
+    <div class="row-form">
+      {% for c in b.categories if c not in b.limits and c not in (b.lines|map(attribute='category')|list) %}
+        <label class="field">{{ c }} <input type="text" name="limite-{{ c }}" class="w-amount" placeholder="sem limite"></label>
+      {% endfor %}
+    </div>
+  </details>
+  <div class="actions"><button class="btn primary">Salvar limites</button></div>
+</form>
+
+{% if b.chart %}
+<section class="card chart-card"><h2>📊 Orçado × realizado (gráfico)</h2><div class="chart" id="ch-budget"></div></section>
+<script type="application/json" id="budget-data">{{ b.chart|tojson }}</script>
+{% endif %}
+
+<section class="card">
+  <h2>🔁 Assinaturas e gastos recorrentes</h2>
+  <p class="muted small">Itens cobrados em 3 ou mais meses seguidos. Total por mês: {{ (-b.subs_monthly)|brl }} · por ano: {{ (-b.subs_monthly * 12)|brl }}</p>
+  {% if b.subscriptions %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th class="num">Meses seguidos</th><th>Último mês</th><th class="num">Por mês</th><th class="num">Por ano</th><th></th></tr></thead>
+    <tbody>{% for s in b.subscriptions %}
+      <tr><td>{{ s.item }}</td><td class="num">{{ s.streak }}</td><td>{{ s.last_month[5:] }}/{{ s.last_month[:4] }}</td>
+        <td class="num">{{ (-s.monthly_milli)|brl }}</td><td class="num">{{ (-s.yearly_milli)|brl }}</td>
+        <td>{% if s.duplicated %}<span class="pill review">cobrado {{ s.charges_last_month }}x</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Nenhum gasto recorrente encontrado.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>📈 Tendência por categoria (12 meses)</h2>
+  <div class="table-wrap"><table class="trend">
+    <thead><tr><th>Categoria</th>{% for m in b.trend_months %}<th class="num">{{ m }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for name, values in b.trend.items() %}
+      <tr><td>{{ name|cat_emoji }} {{ name }}</td>{% for v in values %}<td class="num">{{ (-v / 1000)|round|int if v else '' }}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="muted small">Valores em reais, arredondados.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+{% if b.chart %}
+<script src="{{ url_for('static', filename='vendor/echarts-5.5.1/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.renderCharts = () => Charts.budget("ch-budget", JSON.parse(document.getElementById("budget-data").textContent));
+  window.renderCharts();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Categorias · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>🏷️ Categorias, motivos e formas</h1>
+  <p class="muted">Crie, renomeie ou junte. Renomear atualiza todos os lançamentos, regras e orçamento; se o novo nome já existir, os dois são juntados. Para trocar só alguns lançamentos, use <a href="{{ url_for('entries') }}">Lançamentos → Alterar em massa</a>.</p>
+</header>
+<div class="tabs">
+  {% for key, (label, _) in lists.items() %}<a class="tab {{ 'on' if key == kind }}" href="{{ url_for('lists_page', tipo=key) }}">{{ label }}</a>{% endfor %}
+</div>
+<section class="card">
+  <form method="post" action="{{ url_for('lists_change', kind=kind) }}" class="row-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="criar">
+    <input type="text" name="nome" placeholder="Novo nome" required maxlength="60">
+    <button class="btn primary">➕ Criar</button>
+  </form>
+</section>
+<section class="card">
+  <div class="table-wrap scroll tall"><table>
+    <thead><tr><th>Nome</th><th class="num">Lançamentos</th><th class="num">Regras</th>{% if kind == 'category' %}<th class="num">Orçamento</th>{% endif %}<th>Renomear ou juntar com</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr>
+        <td>{% if kind == 'category' %}{{ r.name|cat_emoji }} {% endif %}{{ r.name }}</td>
+        <td class="num">{% if r.entry %}<a href="{{ url_for('entries', inicio='', fim='', **{({'category': 'categoria', 'motive': 'motivo', 'payment_method': 'forma'})[kind]: r.name}) }}">{{ r.entry }}</a>{% else %}0{% endif %}</td>
+        <td class="num">{{ r.rule }}</td>
+        {% if kind == 'category' %}<td class="num">{{ '✅' if r.budget else '' }}</td>{% endif %}
+        <td>
+          <form method="post" action="{{ url_for('lists_change', kind=kind) }}" class="row-form compact">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="renomear"><input type="hidden" name="atual" value="{{ r.name }}">
+            <input type="text" name="nome" list="dl-names" placeholder="novo nome ou existente" required>
+            <button class="btn small" onclick="return confirm('Aplicar em todos os lançamentos com “{{ r.name }}”?')">Aplicar</button>
+          </form>
+        </td>
+        <td>{% if not r.entry and not r.rule and not r.get('budget') %}
+          <form method="post" action="{{ url_for('lists_change', kind=kind) }}" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="excluir"><input type="hidden" name="atual" value="{{ r.name }}">
+            <button class="btn small danger">🗑️</button>
+          </form>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <datalist id="dl-names">{% for r in rows %}<option value="{{ r.name }}">{% endfor %}</datalist>
+</section>
+{% endblock %}

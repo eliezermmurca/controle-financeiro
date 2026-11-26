@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Simuladores · Finanças{% endblock %}
+{% block content %}
+{% macro field(name, label, value, hint='') %}
+  <label class="field-inline">{{ label }}<input type="text" name="{{ name }}" value="{{ value }}" inputmode="decimal">{% if hint %}<span class="small muted">{{ hint }}</span>{% endif %}</label>
+{% endmacro %}
+<header class="page-head">
+  <h1>🧮 Simuladores</h1>
+  <p class="muted">Simule financiamentos e avalie propostas com base nas <strong>suas</strong> finanças. Nada aqui é gravado. Os valores padrão são exemplos: use os da proposta que você recebeu e peça sempre o CET por escrito.</p>
+</header>
+{% for e in p.errors %}<div class="flash error">⚠️ {{ e }}</div>{% endfor %}
+
+<section class="kpis">
+  <div class="card kpi"><span class="kpi-icon">💵</span><span class="label">Renda média (6 meses)</span><span class="value small-value">{{ p.ctx.income_milli|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">🧾</span><span class="label">Gasto médio (6 meses)</span><span class="value small-value neg">{{ p.ctx.expense_milli|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">📈</span><span class="label">Sobra média por mês</span><span class="value small-value {{ 'pos' if p.ctx.income_milli > p.ctx.expense_milli else 'neg' }}">{{ (p.ctx.income_milli - p.ctx.expense_milli)|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">🛟</span><span class="label">Reserva</span><span class="value small-value">{{ p.ctx.reserve_milli|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">🌱</span><span class="label">Seu dinheiro rende</span><span class="value small-value">{{ p.ctx.invest_rate|pct ~ ' a.m.' if p.ctx.invest_rate is not none else '—' }}</span><span class="muted small">100% do CDI dos últimos 12 meses</span></div>
+</section>
+
+<section class="card" id="financiamento">
+  <h2>🏦 Simulador de financiamento</h2>
+  <div class="tabs">
+    {% for key, prod in products.items() %}<a class="tab {{ 'on' if key == p.product.key }}" href="{{ url_for('simulators_page', produto=key) }}#financiamento">{{ prod.label }}</a>{% endfor %}
+  </div>
+  <p class="muted small">💡 {{ p.product.note }}</p>
+  <form method="get" action="{{ url_for('simulators_page') }}#financiamento" class="sim-form">
+    <input type="hidden" name="produto" value="{{ p.product.key }}"><input type="hidden" name="simular" value="1">
+    {{ field('valor', 'Valor do bem / crédito (R$)', p.form.valor) }}
+    {% if p.product.system != 'consorcio' %}{{ field('entrada', 'Entrada em dinheiro (R$)', p.form.entrada) }}
+      {% if p.goods %}<label class="field-inline">Usar um bem na entrada
+        <select name="bem_entrada"><option value="">— nenhum —</option>{% for gid, name, value in p.goods %}<option value="{{ gid }}" {{ 'selected' if p.form.bem_entrada == gid|string }}>🚗 {{ name }} ({{ value|brl }})</option>{% endfor %}</select>
+        <span class="small muted">o valor de mercado soma à entrada e não sai da reserva</span></label>{% endif %}
+    {% endif %}
+    {{ field('prazo', 'Prazo (meses)', p.form.prazo) }}
+    {% if p.product.system == 'consorcio' %}
+      {{ field('adm', 'Taxa de administração total (%)', p.form.adm) }}
+      {{ field('fundo', 'Fundo de reserva (%)', p.form.fundo) }}
+      {{ field('reajuste', 'Reajuste anual (%)', p.form.reajuste, 'ex.: IPCA ou INCC') }}
+      {{ field('contemplacao', 'Mês da contemplação', p.form.contemplacao, 'sorteio ou lance') }}
+    {% else %}
+      {{ field('taxa', 'Juros (% ao mês)', p.form.taxa, 'da proposta (não o CET)') }}
+      {% if p.product.housing %}
+        {{ field('tr', 'TR (% ao mês)', p.form.tr, 'correção do saldo') }}
+        {{ field('mip', 'Seguro MIP (% do saldo/mês)', p.form.mip, 'varia com a idade') }}
+        {{ field('dfi', 'Seguro DFI (% do imóvel/mês)', p.form.dfi) }}
+        {{ field('tarifa_mensal', 'Tarifa de administração (R$/mês)', p.form.tarifa_mensal) }}
+      {% else %}
+        {{ field('tarifas', 'Tarifas na contratação (R$)', p.form.tarifas, 'cadastro, registro, avaliação') }}
+        {{ field('prestamista', 'Seguro prestamista (% do crédito)', p.form.prestamista, 'é opcional: pode recusar') }}
+        <label class="inline-check"><input type="checkbox" name="financiar_tarifas" value="1" {{ 'checked' if p.form.financiar_tarifas }}> Tarifas incluídas no financiamento</label>
+      {% endif %}
+    {% endif %}
+    <div class="actions"><button class="btn primary">🔄 Simular</button></div>
+  </form>
+
+  {% if p.result %}{% set r = p.result %}{% set imp = p.impact %}
+  <div class="kpis compact result">
+    <div class="kpi"><span class="label">{{ 'Carta de crédito' if p.product.system == 'consorcio' else 'Valor financiado' }}</span><span class="value small-value">{{ r.credit_milli|brl }}</span>{% if r.iof_milli %}<span class="muted small">inclui IOF de {{ r.iof_milli|brl }}</span>{% endif %}</div>
+    <div class="kpi"><span class="label">1ª parcela{{ ' (com seguros)' if p.product.housing }}</span><span class="value small-value">{{ r.first_milli|brl }}</span>{% if r.first_milli != r.last_milli %}<span class="muted small">última: {{ r.last_milli|brl }}</span>{% endif %}</div>
+    <div class="kpi"><span class="label">Total pago</span><span class="value small-value neg">{{ r.total_paid_milli|brl }}</span><span class="muted small">{{ '%.1f'|format(r.total_paid_milli / (r.credit_milli or 1))|replace('.', ',') }}× o valor</span></div>
+    <div class="kpi"><span class="label">{{ 'Taxas do consórcio' if p.product.system == 'consorcio' else 'Juros' }}</span><span class="value small-value neg">{{ (r.fees_milli if p.product.system == 'consorcio' else r.interest_milli)|brl }}</span>{% if r.extras_milli %}<span class="muted small">+ {{ r.extras_milli|brl }} em seguros/tarifas</span>{% endif %}</div>
+    <div class="kpi"><span class="label">CET (custo efetivo)</span><span class="value small-value">{{ r.cet_monthly|pct ~ ' a.m.' if r.cet_monthly is not none else '—' }}</span><span class="muted small">{{ r.cet_annual|pct ~ ' ao ano' if r.cet_annual is not none else '' }}</span></div>
+  </div>
+
+  <h2>🧭 Impacto nas suas finanças</h2>
+  <div class="kpis compact">
+    <div class="kpi"><span class="label">Parcela / renda</span><span class="value small-value {{ 'neg' if imp.share_of_income and imp.share_of_income > 0.3 else 'pos' }}">{{ imp.share_of_income|pct if imp.share_of_income is not none else '—' }}</span><span class="muted small">limite usual: 30%</span></div>
+    <div class="kpi"><span class="label">Sobra por mês</span><span class="value small-value">{{ imp.result_before|brl }} → <span class="{{ 'neg' if imp.result_after < 0 else 'pos' }}">{{ imp.result_after|brl }}</span></span></div>
+    <div class="kpi"><span class="label">Reserva após a entrada</span><span class="value small-value {{ 'neg' if imp.reserve_after < p.ctx.reserve_goal_milli }}">{{ imp.reserve_after|brl }}</span>{% if imp.reserve_months_after is not none %}<span class="muted small">cobre {{ '%.1f'|format(imp.reserve_months_after)|replace('.', ',') }} meses de gastos + parcela</span>{% endif %}</div>
+    {% if imp.opportunity_milli is not none %}<div class="kpi"><span class="label">Se investisse as parcelas</span><span class="value small-value pos">{{ imp.opportunity_milli|brl }}</span><span class="muted small">no fim do prazo, rendendo 100% do CDI</span></div>{% endif %}
+    {% if imp.months_to_save is not none %}<div class="kpi"><span class="label">Juntando o valor da parcela</span><span class="value small-value">{{ imp.months_to_save }} meses</span><span class="muted small">para comprar à vista (com a entrada)</span></div>{% endif %}
+  </div>
+  <ul class="alert-list">
+    {% for w in imp.warnings %}<li><span class="emoji">⚠️</span><span class="warn-text">{{ w }}</span></li>{% else %}<li><span class="emoji">👍</span><span>Cabe no seu orçamento com essas premissas.</span></li>{% endfor %}
+    {% for n in r.notes %}<li><span class="emoji">ℹ️</span><span class="muted">{{ n }}</span></li>{% endfor %}
+  </ul>
+  <div class="chart" id="ch-financing"></div>
+  <details><summary class="muted small">📅 Tabela por ano</summary>
+    <div class="table-wrap scroll"><table>
+      <thead><tr><th>Ano</th><th class="num">Pago</th><th class="num">Juros</th><th class="num">Amortização</th><th class="num">Seguros/tarifas</th><th class="num">Saldo no fim</th></tr></thead>
+      <tbody>{% for y in r.yearly %}<tr><td>{{ y.year }}</td><td class="num">{{ y.paid|brl }}</td><td class="num">{{ y.interest|brl }}</td><td class="num">{{ y.amortization|brl }}</td><td class="num">{{ y.extras|brl }}</td><td class="num">{{ y.balance|brl }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</section>
+
+<h2 class="section-title">🧠 Calculadoras do dia a dia</h2>
+<section class="grid-2 calcs">
+  {% set c = p.calc %}{% set cr = p.calc_result %}
+  <form method="get" class="card" id="avista" action="{{ url_for('simulators_page') }}#avista">
+    <h2>🏷️ À vista com desconto × parcelado</h2>
+    <input type="hidden" name="calc" value="avista">
+    {{ field('preco_avista', 'Preço à vista (R$)', args.preco_avista or '') }}
+    {{ field('n_parcelas', 'Número de parcelas', args.n_parcelas or '') }}
+    {{ field('parcela', 'Valor da parcela (R$)', args.parcela or '') }}
+    <label class="inline-check"><input type="checkbox" name="entrada_agora" value="1" {{ 'checked' if args.entrada_agora }}> 1ª parcela paga na compra</label>
+    <button class="btn small primary">Calcular</button>
+    {% if c == 'avista' and cr %}
+      <p class="calc-result">Juros escondidos no parcelado: <strong>{{ cr.implied_rate|pct ~ ' a.m.' if cr.implied_rate is not none else '—' }}</strong><br>
+      Parcelas em valor de hoje (rendendo o CDI): <strong>{{ cr.pv_installments|brl if cr.pv_installments is not none else '—' }}</strong><br>
+      {% if cr.best == 'empate' %}🤝 Dá praticamente no mesmo.{% else %}✅ Melhor: <strong>{{ cr.best }}</strong>{% if cr.advantage_milli %} (vantagem de {{ cr.advantage_milli|brl }} hoje){% endif %}.{% endif %}</p>
+    {% endif %}
+  </form>
+
+  <form method="get" class="card" id="oferta" action="{{ url_for('simulators_page') }}#oferta">
+    <h2>🔍 Quanto custa essa proposta? (CET)</h2>
+    <input type="hidden" name="calc" value="oferta">
+    {{ field('recebe', 'Valor que você recebe (R$)', args.recebe or '') }}
+    {{ field('parcela', 'Valor da parcela (R$)', args.parcela or '') }}
+    {{ field('n_parcelas', 'Número de parcelas', args.n_parcelas or '') }}
+    {{ field('tarifas_oferta', 'Tarifas pagas à parte (R$)', args.tarifas_oferta or '') }}
+    <button class="btn small primary">Calcular</button>
+    {% if c == 'oferta' and cr %}
+      <p class="calc-result">Custo efetivo: <strong>{{ cr.monthly|pct ~ ' a.m.' if cr.monthly is not none else '—' }}</strong> ({{ cr.annual|pct ~ ' a.a.' if cr.annual is not none else '—' }})<br>
+      Você paga {{ cr.total_paid|brl }}, sendo <span class="neg">{{ cr.total_interest|brl }}</span> de juros e encargos.
+      {% if cr.monthly is not none and p.ctx.invest_rate is not none %}<br>{{ '⚠️ Custa ' ~ ('%.1f'|format(cr.monthly / p.ctx.invest_rate)|replace('.', ',')) ~ '× o que seu dinheiro rende.' }}{% endif %}</p>
+    {% endif %}
+  </form>
+
+  <form method="get" class="card" id="quitar" action="{{ url_for('simulators_page') }}#quitar">
+    <h2>✂️ Quitar antecipado</h2>
+    <input type="hidden" name="calc" value="quitar">
+    {{ field('parcela', 'Valor da parcela (R$)', args.parcela or '') }}
+    {{ field('restantes', 'Parcelas restantes', args.restantes or '') }}
+    {{ field('taxa_contrato', 'Juros do contrato (% a.m.)', args.taxa_contrato or '') }}
+    <button class="btn small primary">Calcular</button>
+    {% if c == 'quitar' and cr %}
+      <p class="calc-result">Valor para quitar hoje: <strong>{{ cr.payoff_milli|brl }}</strong><br>
+      Em vez de {{ cr.nominal_milli|brl }}: desconto de <span class="pos">{{ cr.discount_milli|brl }}</span>.<br>
+      <span class="muted small">Direito à redução proporcional dos juros (CDC, art. 52 §2º). Confira o valor com o banco.</span></p>
+    {% endif %}
+  </form>
+
+  <form method="get" class="card" id="amortizar" action="{{ url_for('simulators_page') }}#amortizar">
+    <h2>📉 Amortização extra: prazo × parcela</h2>
+    <input type="hidden" name="calc" value="amortizar">
+    {{ field('saldo', 'Saldo devedor (R$)', args.saldo or '') }}
+    {{ field('taxa_contrato', 'Juros do contrato (% a.m.)', args.taxa_contrato or '') }}
+    {{ field('restantes', 'Parcelas restantes', args.restantes or '') }}
+    {{ field('extra', 'Valor extra que vai pagar (R$)', args.extra or '') }}
+    <button class="btn small primary">Calcular</button>
+    {% if c == 'amortizar' and cr %}
+      <p class="calc-result">⏩ Reduzindo o <strong>prazo</strong>: termina em {{ cr.new_months_same_installment }} meses e economiza <span class="pos">{{ cr.saved_by_term_milli|brl }}</span>.<br>
+      💸 Reduzindo a <strong>parcela</strong>: nova parcela {{ cr.new_installment_same_term|brl }} e economiza <span class="pos">{{ cr.saved_by_installment_milli|brl }}</span>.<br>
+      <span class="muted small">Reduzir o prazo quase sempre economiza mais juros (Tabela Price).</span></p>
+    {% endif %}
+  </form>
+
+  <form method="get" class="card" id="juntar" action="{{ url_for('simulators_page') }}#juntar">
+    <h2>🐷 Juntar e comprar à vista</h2>
+    <input type="hidden" name="calc" value="juntar">
+    {{ field('alvo', 'Preço do que quer comprar (R$)', args.alvo or '') }}
+    {{ field('ja_tenho', 'Quanto já tem (R$)', args.ja_tenho or '') }}
+    {{ field('por_mes', 'Quanto pode guardar por mês (R$)', args.por_mes or '') }}
+    <button class="btn small primary">Calcular</button>
+    {% if c == 'juntar' and cr %}
+      <p class="calc-result">{% if cr.months is not none %}🗓️ Em <strong>{{ cr.months }} meses</strong> rendendo o CDI ({{ cr.without_yield }} sem render).{% else %}Com esse valor por mês não chega lá.{% endif %}</p>
+    {% endif %}
+  </form>
+</section>
+{% if chart %}<script type="application/json" id="financing-data">{{ chart|tojson }}</script>{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if chart %}
+<script src="{{ url_for('static', filename='vendor/echarts-5.5.1/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.renderCharts = () => Charts.financing("ch-financing", JSON.parse(document.getElementById("financing-data").textContent));
+  window.renderCharts();
+</script>
+{% endif %}
+{% endblock %}

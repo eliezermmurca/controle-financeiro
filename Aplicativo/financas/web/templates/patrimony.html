@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Patrimônio · Finanças{% endblock %}
+{% block content %}
+<header class="page-head row-head">
+  <div>
+    <h1>💰 Patrimônio e investimentos</h1>
+    <p class="muted">Saldos brutos de IR informados por você. Rendimento = saldo final − saldo inicial − aportes + resgates.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn primary" href="{{ url_for('balances') }}">Atualizar saldos do mês</a>
+    <a class="btn" href="{{ url_for('asset_form') }}">➕ Novo investimento</a>
+    <a class="btn" href="{{ url_for('asset_form', tipo='vehicle') }}">🚗 Adicionar bem</a>
+  </div>
+</header>
+
+{% if not o.assets %}
+<section class="card empty">
+  <h2>Nenhum ativo cadastrado</h2>
+  <p class="muted"><a href="{{ url_for('asset_form') }}">Cadastre um ativo</a> ou coloque o arquivo de carga inicial em <code>Aplicativo/data/seed_ativos.csv</code> e reabra o app.</p>
+</section>
+{% else %}
+<section class="kpis">
+  <div class="card kpi accent"><span class="kpi-icon">🏦</span><span class="label">Patrimônio total</span><span class="value" data-count="{{ o.total_milli }}">{{ o.total_milli|brl }}</span></div>
+  {% if o.goods_milli %}
+  <div class="card kpi"><span class="kpi-icon">💰</span><span class="label">Sem os bens</span><span class="value small-value" data-count="{{ o.financial_milli }}">{{ o.financial_milli|brl }}</span><span class="muted small">dinheiro e investimentos</span></div>
+  <div class="card kpi"><span class="kpi-icon">🚗</span><span class="label">Bens</span><span class="value small-value" data-count="{{ o.goods_milli }}">{{ o.goods_milli|brl }}</span><span class="muted small">valor de mercado</span></div>
+  {% endif %}
+  <div class="card kpi"><span class="kpi-icon">🛟</span><span class="label">Reserva de emergência</span><span class="value small-value" data-count="{{ o.reserve_milli }}">{{ o.reserve_milli|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">🌱</span><span class="label">Renda passiva (último mês)</span>
+    {% set last_passive = (o.passive_income.items()|list|last) if o.passive_income else none %}
+    <span class="value small-value {{ 'pos' if last_passive and last_passive[1] > 0 else 'neg' if last_passive and last_passive[1] < 0 }}">{{ last_passive[1]|brl if last_passive else '—' }}</span>
+  </div>
+  <div class="card kpi"><span class="kpi-icon">🏛️</span><span class="label">CDI · IPCA (12 meses)</span>
+    <span class="value small-value">{{ cdi_12m|pct if cdi_12m is not none else '—' }} · {{ ipca_12m|pct if ipca_12m is not none else '—' }}</span>
+    <form method="post" action="{{ url_for('market_refresh') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="link small">Atualizar dados de mercado</button>
+    </form>
+    <span class="muted small">{% if market.last_ok %}atualizado em {{ market.last_ok|br_date }}{% else %}ainda sem dados (precisa de internet uma vez){% endif %}</span>
+  </div>
+</section>
+
+{% if o.stale %}<p class="warn-text small">Sem saldo recente: {{ o.stale|map(attribute='row')|map(attribute='name')|join(', ') }}</p>{% endif %}
+
+{% set goods = o.assets|selectattr('row.asset_class', 'equalto', 'Bens')|list %}
+<section class="card" id="bens">
+  <div class="toolbar"><h2>🚗 Bens</h2><span class="spacer"></span>
+    {% if goods %}<form method="post" action="{{ url_for('fipe_refresh') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn small">🔄 Atualizar FIPE</button></form>{% endif %}
+    <a class="btn small" href="{{ url_for('asset_form', tipo='vehicle') }}">➕ Carro/moto</a>
+    <a class="btn small" href="{{ url_for('asset_form', tipo='real_estate') }}">➕ Imóvel</a>
+    <a class="btn small" href="{{ url_for('asset_form', tipo='good') }}">➕ Outro bem</a>
+  </div>
+  {% if goods %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Bem</th><th class="num">Valor de mercado</th><th>Fonte</th><th class="num">Pago</th><th class="num">Valorização / depreciação</th><th></th></tr></thead>
+    <tbody>{% for v in goods %}{% set link = fipe_links.get(v.row.id) %}
+      <tr>
+        <td>{{ {'vehicle': '🚗', 'real_estate': '🏠'}.get(v.row.kind, '📦') }} <strong>{{ v.row.name }}</strong></td>
+        <td class="num">{{ v.balance_milli|brl if v.balance_milli is not none else '—' }}</td>
+        <td class="muted small">{% if link %}FIPE {{ link.reference }}{% elif v.balance_date %}informado em {{ v.balance_date.strftime('%d/%m/%Y') }}{% else %}sem valor{% endif %}</td>
+        <td class="num">{{ v.row.cost_basis_milli|brl if v.row.cost_basis_milli is not none else '' }}</td>
+        <td class="num {{ 'pos' if v.profit_milli and v.profit_milli > 0 else 'neg' if v.profit_milli and v.profit_milli < 0 }}">{% if v.profit_milli is not none %}{{ '▲' if v.profit_milli > 0 else '▼' if v.profit_milli < 0 }} {{ v.profit_milli|brl }}{% endif %}</td>
+        <td><a class="btn small" href="{{ url_for('asset_form', asset_id=v.row.id) }}#fipe">Editar</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="muted small">Bens entram no patrimônio total, mas não na reserva nem na renda passiva. Você pode usar um bem como parte da entrada nos <a href="{{ url_for('simulators_page') }}">Simuladores</a>.</p>
+  {% else %}<p class="muted">Cadastre seu carro, moto, imóvel ou outros bens para somar ao patrimônio. Carros e motos buscam o valor na tabela FIPE.</p>{% endif %}
+</section>
+
+<section class="grid-2">
+  <div class="card chart-card"><h2>🍩 Alocação</h2><div class="chart" id="ch-allocation"></div></div>
+  <div class="card chart-card"><h2>⚖️ Lucro/prejuízo sobre o custo</h2><div class="chart" id="ch-profit"></div></div>
+  <div class="card chart-card"><h2>🏦 Evolução do patrimônio</h2><div class="chart" id="ch-worth"></div></div>
+  <div class="card chart-card"><h2>🌱 Renda passiva por mês</h2><div class="chart" id="ch-passive"></div></div>
+</section>
+
+<section class="card">
+  <h2>💼 Ativos</h2>
+  <div class="table-wrap scroll"><table>
+    <thead><tr><th>Ativo</th><th>Classe</th><th>Taxa</th><th>Liquidez</th><th class="num">Saldo</th><th>Em</th><th class="num">%</th><th class="num">Custo</th><th class="num">Lucro/prejuízo</th><th></th></tr></thead>
+    <tbody>{% for v in o.assets %}
+      <tr>
+        <td><strong>{{ v.row.name }}</strong> <span class="muted small">{{ v.row.institution }}</span>{% if v.row.is_reserve %} <span class="pill rule">reserva</span>{% endif %}</td>
+        <td>{{ v.row.asset_class|class_emoji }} {{ v.row.asset_class }}</td>
+        <td class="muted small wrap">{{ v.row.rate_note or '' }}</td>
+        <td>{% if v.row.daily_liquidity %}diária{% elif v.row.maturity_date %}{{ v.row.maturity_date|br_date }}{% else %}no vencimento{% endif %}</td>
+        <td class="num">{{ v.balance_milli|brl if v.balance_milli is not none else '—' }}</td>
+        <td class="muted small">{{ v.balance_date.strftime('%d/%m/%Y') if v.balance_date else '' }}</td>
+        <td class="num">{{ v.share|pct }}</td>
+        <td class="num">{{ v.row.cost_basis_milli|brl if v.row.cost_basis_milli is not none else '' }}</td>
+        <td class="num {{ 'pos' if v.profit_milli and v.profit_milli > 0 else 'neg' if v.profit_milli and v.profit_milli < 0 }}">{% if v.profit_milli is not none %}{{ '▲' if v.profit_milli > 0 else '▼' if v.profit_milli < 0 }} {{ v.profit_milli|brl }}{% endif %}</td>
+        <td><a class="btn small" href="{{ url_for('asset_form', asset_id=v.row.id) }}">Editar</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>📈 Rendimento × CDI e IPCA</h2>
+  <p class="muted small">Entre dois saldos informados. Sem saldo de algum mês, o ganho cobre o intervalo inteiro e não há taxa mensal. IPCA só conta meses inteiros dentro do intervalo.</p>
+  <div class="table-wrap scroll"><table>
+    <thead><tr><th>Ativo</th><th>De</th><th>Até</th><th class="num">Aportes</th><th class="num">Resgates</th><th class="num">Ganho</th><th class="num">Taxa</th><th class="num">CDI</th><th class="num">% do CDI</th><th class="num">IPCA</th></tr></thead>
+    <tbody>
+    {% for v in o.assets %}{% for p in v.periods|reverse %}{% set b = v.benchmarks[v.periods|length - loop.index] %}
+      <tr>
+        <td>{{ v.row.name }}</td>
+        <td>{{ p.start_date.strftime('%d/%m/%Y') }}</td><td>{{ p.end_date.strftime('%d/%m/%Y') }}</td>
+        <td class="num">{{ p.deposits_milli|brl }}</td><td class="num">{{ p.withdrawals_milli|brl }}</td>
+        <td class="num {{ 'pos' if p.gain_milli > 0 else 'neg' if p.gain_milli < 0 }}">{{ '▲' if p.gain_milli > 0 else '▼' if p.gain_milli < 0 }} {{ p.gain_milli|brl }}</td>
+        <td class="num">{% if p.rate is none %}n/d{% elif not p.is_monthly %}{{ p.rate|pct }} em {{ p.months }} meses{% else %}{{ p.rate|pct }}{% endif %}</td>
+        <td class="num muted">{{ b.cdi|pct if b.cdi is not none else '—' }}</td>
+        <td class="num {{ 'pos' if b.share_of_cdi and b.share_of_cdi >= 1 else 'neg' if b.share_of_cdi is not none }}">{{ b.share_of_cdi|pct if b.share_of_cdi is not none else '—' }}</td>
+        <td class="num muted">{{ b.ipca|pct if b.ipca is not none else '—' }}</td>
+      </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+{% if o.maturities %}
+<section class="card">
+  <h2>📅 Vencimentos</h2>
+  <div class="maturities">{% for v in o.maturities %}
+    <div class="maturity"><span class="date">{{ v.row.maturity_date|br_date }}</span><span>{{ v.row.name }}</span><span class="muted small">{{ v.balance_milli|brl if v.balance_milli is not none else 'sem saldo' }}</span></div>
+  {% endfor %}</div>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="card" id="transferencias">
+  <h2>🔗 Transferências sem ativo <span class="count">{{ o.unlinked|length }}</span></h2>
+  <p class="muted small">Aplicações, resgates e Pix para você mesmo. Ligue cada um ao ativo certo para o rendimento ficar correto.</p>
+  {% if o.unlinked %}
+  <div class="table-wrap scroll"><table>
+    <thead><tr><th>Data</th><th>Item</th><th class="num">Valor na conta</th><th>Extrato</th><th>Ativo</th></tr></thead>
+    <tbody>{% for t in o.unlinked %}
+      <tr>
+        <td>{{ t.date|br_date }}</td><td>{{ t.item }}</td><td class="num">{{ t.amount_milli|brl }}</td>
+        <td class="muted small wrap">{{ t.source_text or '' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('link_transfer') }}" class="row-form compact">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="entry_id" value="{{ t.id }}">
+            <select name="asset_id" required>
+              <option value="">Escolha…</option>
+              {% for a in assets %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+            </select>
+            <label class="inline-check"><input type="checkbox" name="remember" value="1"> sempre para “{{ t.item }}”</label>
+            <button class="btn small">Ligar</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">✅ Tudo ligado.</p>{% endif %}
+</section>
+<script type="application/json" id="chart-data">{{ charts|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+{% if o.assets %}
+<script src="{{ url_for('static', filename='vendor/echarts-5.5.1/echarts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  window.renderCharts = function () {
+    const c = JSON.parse(document.getElementById("chart-data").textContent);
+    Charts.donut("ch-allocation", c.allocation);
+    Charts.signedBars("ch-profit", c.profit);
+    Charts.stacked("ch-worth", c.net_worth);
+    Charts.signedBars("ch-passive", c.passive);
+  };
+  window.renderCharts();
+</script>
+{% endif %}
+{% endblock %}

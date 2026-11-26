@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Saldos do mês · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>Saldos do mês</h1>
+  <p class="muted">Abra cada app, copie o saldo e cole aqui. Campos vazios não são gravados. Use o último dia do mês.</p>
+</header>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <label class="field">Data dos saldos <input type="date" name="data" value="{{ when }}" required></label>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Ativo</th><th class="num">Último saldo</th><th>Em</th><th class="num">Saldo nesta data</th></tr></thead>
+    <tbody>{% for a in assets %}{% set v = last.get(a.id) %}
+      <tr>
+        <td>{{ a.name }} <span class="muted small">{{ a.institution }}</span></td>
+        <td class="num">{{ v.balance_milli|brl if v and v.balance_milli is not none else '—' }}</td>
+        <td class="muted small">{{ v.balance_date.strftime('%d/%m/%Y') if v and v.balance_date else '' }}</td>
+        <td class="num"><input type="text" name="saldo-{{ a.id }}" value="{{ values[a.id] }}" placeholder="{{ v.balance_milli|money_input if v and v.balance_milli is not none else '0,00' }}" inputmode="decimal" class="w-amount"></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="actions">
+    <button class="btn primary">Salvar saldos</button>
+    <a class="btn" href="{{ url_for('patrimony') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

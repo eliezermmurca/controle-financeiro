@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Revisar importação · Finanças{% endblock %}
+{% block content %}
+{% set conf_labels = confidence_labels %}
+{% set kind_labels = [('expense', 'Gasto'), ('income', 'Ganho'), ('transfer', 'Transferência')] %}
+
+{% macro row_inputs(r) %}
+  {% set p = 'r-' ~ r.id ~ '-' %}
+  <tr class="{{ 'has-error' if errors.get(r.id) }} {{ 'skipped' if r.action == 'skip' }}">
+    <td>
+      <select name="{{ p }}action" aria-label="Ação">
+        <option value="import" {{ 'selected' if r.action == 'import' }}>Importar</option>
+        <option value="skip" {{ 'selected' if r.action == 'skip' }}>Não importar</option>
+      </select>
+    </td>
+    <td><span class="pill {{ r.confidence }}">{{ conf_labels[r.confidence] }}</span></td>
+    <td><input type="date" name="{{ p }}date" value="{{ r.date }}"></td>
+    <td><input type="text" name="{{ p }}amount_milli" value="{{ r.amount_milli|money_input }}" class="num w-amount" inputmode="decimal"></td>
+    <td>
+      <select name="{{ p }}kind" aria-label="Tipo">
+        {% for value, label in kind_labels %}<option value="{{ value }}" {{ 'selected' if r.kind == value }}>{{ label }}</option>{% endfor %}
+      </select>
+    </td>
+    <td><input type="text" name="{{ p }}item" value="{{ r.item or '' }}" list="dl-items" class="w-item"></td>
+    <td><input type="text" name="{{ p }}category" value="{{ r.category or '' }}" list="dl-categories"></td>
+    <td><input type="text" name="{{ p }}description" value="{{ r.description or '' }}"></td>
+    <td><input type="text" name="{{ p }}motive" value="{{ r.motive or '' }}" list="dl-motives"></td>
+    <td><input type="text" name="{{ p }}payment_method" value="{{ r.payment_method or '' }}" list="dl-methods" class="w-small"></td>
+    <td class="nowrap">
+      <input type="text" name="{{ p }}installment_number" value="{{ r.installment_number or '' }}" class="w-tiny" aria-label="Parcela">/<input type="text" name="{{ p }}installment_total" value="{{ r.installment_total or '' }}" class="w-tiny" aria-label="Total de parcelas">
+    </td>
+    <td class="source">
+      <div>{{ r.source_text }}</div>
+      <div class="muted small">{{ r.file_name }}, linha {{ r.file_row }}</div>
+      {% for n in notes[r.id] %}<div class="note">{{ n }}</div>{% endfor %}
+      {% for e in errors.get(r.id, []) %}<div class="bad-text">{{ e }}</div>{% endfor %}
+    </td>
+  </tr>
+{% endmacro %}
+
+<header class="page-head">
+  <h1>🔍 Revisar importação · lote {{ batch.id }}</h1>
+  {% if batch.status == 'pending' %}
+    <p class="muted">{{ to_import }} linha(s) marcadas para importar. Verde = regra conhecida; cinza = sugestão; amarelo = revisar.</p>
+  {% else %}
+    <p class="muted">Este lote está {{ {'active': 'confirmado', 'undone': 'desfeito', 'discarded': 'descartado'}[batch.status] }} e não pode mais ser editado.</p>
+  {% endif %}
+</header>
+
+<form method="post" class="review">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  {% for key, title, hint in groups %}
+    {% set rows = grouped[key] %}
+    {% if rows %}
+    <details class="card" {{ 'open' if key in ('new', 'transfer') or errors }}>
+      <summary><h2>{{ title }} <span class="count">{{ rows|length }}</span></h2><span class="muted">{{ hint }}</span></summary>
+      <div class="table-wrap">
+        <table class="edit">
+          <thead><tr><th>Ação</th><th>Confiança</th><th>Data</th><th class="num">Valor</th><th>Tipo</th><th>Item</th><th>Categoria</th><th>Descrição</th><th>Motivo</th><th>Forma</th><th>Parcela</th><th>Extrato</th></tr></thead>
+          <tbody>{% for r in rows %}{{ row_inputs(r) }}{% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  {% endfor %}
+
+  <datalist id="dl-items">{% for v in lookups['items'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-categories">{% for v in lookups['categories'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-motives">{% for v in lookups['motives'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-methods">{% for v in lookups['methods'] %}<option value="{{ v }}">{% endfor %}</datalist>
+
+  {% if batch.status == 'pending' %}
+  <div class="actions">
+    <button class="btn primary" name="op" value="confirm">Confirmar importação</button>
+    <button class="btn" name="op" value="save">Salvar rascunho</button>
+    <button class="btn danger" name="op" value="discard" onclick="return confirm('Descartar esta importação?')">Descartar</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

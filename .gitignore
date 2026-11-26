@@ -1,0 +1,27 @@
+# Private data: never commit
+*.xlsx
+*.xls
+*.csv
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+PEDIDO_CLAUDE_CODE.md
+Aplicativo/data/
+extratos/
+importacoes/
+sistema/
+Importar extratos.bat
+
+# Synthetic test fixtures are the only allowed data files
+!Aplicativo/tests/fixtures/
+!Aplicativo/tests/fixtures/**
+
+# Tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pdf
+*.zip

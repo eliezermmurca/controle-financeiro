@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if entry else 'Novo' }} lançamento · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>{{ '✏️ Editar lançamento' if entry else '➕ Novo lançamento' }}</h1>
+  {% if entry %}<p class="muted">Origem: {% if entry.sheet_row %}planilha, linha {{ entry.sheet_row }}{% elif entry.raw_manual_row_id %}digitado em {{ entry.created_at|br_date }}{% else %}{{ entry.file_name }}, linha {{ entry.file_row }} ({{ entry.source_text }}){% endif %}. O original não é alterado.</p>
+  {% else %}<p class="muted">Para gastos em dinheiro, Pix de outros bancos ou qualquer coisa que não venha nos extratos. O que você digitar fica guardado como registro original.</p>{% endif %}
+</header>
+{% for e in errors %}<div class="flash error">{{ e }}</div>{% endfor %}
+<form method="post" class="card edit-form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="voltar" value="{{ back }}">
+  <label>Data <input type="date" name="date" value="{{ form.date }}" required></label>
+  <label>Valor <input type="text" name="amount_milli" value="{{ form.amount_milli }}" inputmode="decimal" required></label>
+  <label>Tipo
+    <select name="kind">{% for value, label in kind_labels.items() %}<option value="{{ value }}" {{ 'selected' if form.kind == value }}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <label>Situação
+    <select name="status">
+      <option value="confirmed" {{ 'selected' if form.status == 'confirmed' }}>Valendo</option>
+      <option value="excluded" {{ 'selected' if form.status == 'excluded' }}>Desconsiderado (ex.: duplicata)</option>
+    </select>
+  </label>
+  <label class="wide">Item <input type="text" name="item" value="{{ form.item }}" list="dl-items" required></label>
+  <label>Categoria <input type="text" name="category" value="{{ form.category }}" list="dl-categories"></label>
+  <label class="wide">Descrição <input type="text" name="description" value="{{ form.description }}"></label>
+  <label>Motivo <input type="text" name="motive" value="{{ form.motive }}" list="dl-motives"></label>
+  <label>Forma <input type="text" name="payment_method" value="{{ form.payment_method }}" list="dl-methods"></label>
+  <label>Parcela <span><input type="text" name="installment_number" value="{{ form.installment_number }}" class="w-tiny"> de <input type="text" name="installment_total" value="{{ form.installment_total }}" class="w-tiny"></span></label>
+  <datalist id="dl-items">{% for v in lookups['items'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-categories">{% for v in lookups['categories'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-motives">{% for v in lookups['motives'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="dl-methods">{% for v in lookups['methods'] %}<option value="{{ v }}">{% endfor %}</datalist>
+  <div class="actions wide">
+    <button class="btn primary">Salvar</button>
+    <a class="btn" href="{{ back }}">Cancelar</a>
+  </div>
+</form>
+{% if entry %}
+<form method="post" action="{{ url_for('entry_delete', entry_id=entry.id) }}" onsubmit="return confirm('Excluir este lançamento? Ele some dos totais, mas o original continua guardado.')">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="voltar" value="{{ back }}">
+  <button class="btn danger">Excluir lançamento</button>
+</form>
+{% endif %}
+{% endblock %}

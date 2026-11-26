@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Qualidade dos dados · Finanças{% endblock %}
+{% block content %}
+{% macro act(alert_id, action, label, cls='', anchor='') %}
+  <form method="post" action="{{ url_for('quality_resolve', alert_id=alert_id) }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="{{ action }}"><input type="hidden" name="ancora" value="{{ anchor }}">
+    <button class="btn small {{ cls }}">{{ label }}</button>
+  </form>
+{% endmacro %}
+<header class="page-head">
+  <h1>🧹 Qualidade dos dados</h1>
+  <p class="muted">Problemas encontrados no histórico da planilha. Nada foi corrigido em silêncio: tudo aparece aqui para você decidir.</p>
+</header>
+
+{% if not report.months %}
+  <section class="card empty">
+    <h2>Nenhum histórico migrado ainda</h2>
+    <p class="muted">Feche a planilha no Excel e abra o app pelo <code>Abrir Financas.bat</code> para migrar o histórico.</p>
+  </section>
+{% else %}
+<section class="kpis">
+  <div class="card kpi"><span class="label">Lançamentos migrados</span><span class="value">{{ report.counts.entries }}</span></div>
+  <div class="card kpi"><span class="label">Linhas brutas guardadas</span><span class="value">{{ report.counts.raw_rows }}</span></div>
+  <div class="card kpi {{ 'warn' if report.counts.open_alerts }}"><span class="label">Alertas abertos</span><span class="value">{{ report.counts.open_alerts }}</span></div>
+  <div class="card kpi {{ 'ok' if report.months_ok == report.months|length else 'bad' }}">
+    <span class="label">Meses iguais à planilha</span>
+    <span class="value">{{ report.months_ok }}/{{ report.months|length }}</span>
+  </div>
+</section>
+
+<details class="card">
+  <summary><h2>Reconciliação mensal</h2><span class="muted">ganhos e gastos por mês: planilha × app</span></summary>
+  {% for p in report.problems %}<p class="bad-text">{{ p }}</p>{% endfor %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Mês</th><th class="num">Ganho planilha</th><th class="num">Ganho app</th><th class="num">Gasto planilha</th><th class="num">Gasto app</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for m in report.months %}
+      <tr>
+        <td>{{ m.month[5:] }}/{{ m.month[:4] }}</td>
+        <td class="num">{{ m.sheet_income|brl }}</td><td class="num">{{ m.app_income|brl }}</td>
+        <td class="num">{{ m.sheet_expense|brl }}</td><td class="num">{{ m.app_expense|brl }}</td>
+        <td>{% if m.ok %}<span class="pill ok">igual</span>{% else %}<span class="pill bad">diferente</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+
+{% if report.future %}
+<details class="card">
+  <summary><h2>Lançamentos futuros <span class="count">{{ report.future|length }}</span></h2><span class="muted">fora dos totais realizados</span></summary>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Linha</th><th>Data</th><th>Item</th><th>Descrição</th><th class="num">Valor</th></tr></thead>
+    <tbody>{% for e in report.future %}
+      <tr><td>{{ e.row_number }}</td><td>{{ e.date|br_date }}</td><td>{{ e.item }}</td><td>{{ e.description or '' }}</td><td class="num">{{ e.amount_milli|brl }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</details>
+{% endif %}
+
+{% for group in report.groups %}
+<details class="card" id="{{ group.kind }}" {{ 'open' if group.kind in ('exact_duplicate', 'missing_category', 'invalid_installment') }}>
+  <summary><h2>{{ group.kind|quality_emoji }} {{ group.title }} <span class="count">{{ group.count }}</span></h2><span class="muted">{{ group.hint }}</span></summary>
+  {% if group.kind in ('name_variant', 'sub_cent_value', 'skipped_row', 'tipo_mismatch', 'rejected_row', 'invalid_installment') %}
+  <div class="toolbar">
+    {% if group.kind == 'invalid_installment' %}
+      <form method="post" action="{{ url_for('quality_swap_all') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn small primary">Inverter todas as parcelas trocadas</button></form>
+    {% endif %}
+    {{ act(group.rows[0].id, 'dismiss_kind', 'Marcar todas como verificadas', '', group.kind) }}
+  </div>
+  {% endif %}
+  {% if group.kind == 'name_variant' %}
+    <div class="table-wrap scroll"><table>
+      <thead><tr><th>Variação</th><th class="num">Linhas</th><th></th></tr></thead>
+      <tbody>{% for key, items in group.rows|groupby('group_key') %}
+        <tr><td>{{ items[0].detail }}</td><td class="num">{{ items|length }}</td><td>{{ act(items[0].id, 'dismiss_group', 'Ok, já normalizado', '', group.kind) }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% elif group.kind == 'exact_duplicate' %}
+    <div class="table-wrap scroll"><table>
+      <thead><tr><th>Linhas</th><th>Data</th><th>Item</th><th class="num">Valor</th><th>Decisão</th></tr></thead>
+      <tbody>{% for key, items in group.rows|groupby('group_key') %}
+        <tr>
+          <td>{{ items|map(attribute='row_number')|join(', ') }}</td><td>{{ items[0].date|br_date }}</td><td>{{ items[0].item }}</td>
+          <td class="num">{{ items[0].amount_milli|brl }} × {{ items|length }}</td>
+          <td class="nowrap">{{ act(items[0].id, 'dismiss_group', 'São diferentes', '', group.kind) }}
+            {{ act(items[0].id, 'exclude_duplicates', 'Desconsiderar ' ~ (items|length - 1), 'primary', group.kind) }}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+  {% else %}
+  <div class="table-wrap scroll"><table>
+    <thead><tr><th>Linha</th><th>Data</th><th>Item</th><th class="num">Valor</th><th>Detalhe</th><th>Resolver</th></tr></thead>
+    <tbody>{% for a in group.rows %}
+      <tr><td>{{ a.row_number or '' }}</td><td>{{ a.date|br_date }}</td><td>{{ a.item or '' }}</td>
+          <td class="num">{{ a.amount_milli|brl if a.amount_milli is not none else '' }}</td><td class="muted">{{ a.detail }}</td>
+          <td class="nowrap">
+          {% if group.kind.startswith('missing_') and a.entry_id %}
+            {% set lists = {'missing_category': 'categories', 'missing_motive': 'motives', 'missing_payment_method': 'methods'} %}
+            <form method="post" action="{{ url_for('quality_resolve', alert_id=a.id) }}" class="row-form compact">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="acao" value="set_field"><input type="hidden" name="ancora" value="{{ group.kind }}">
+              <input type="text" name="valor" placeholder="preencher…" {% if lists.get(group.kind) %}list="dl-{{ lists[group.kind] }}"{% endif %} required>
+              <button class="btn small primary">Salvar</button>
+            </form>
+          {% elif group.kind == 'invalid_installment' %}
+            {{ act(a.id, 'swap_installment', 'Inverter', 'primary', group.kind) }}
+          {% endif %}
+          {% if a.entry_id %}<a class="btn small" href="{{ url_for('entry_edit_page', entry_id=a.entry_id, voltar='/lancamentos') }}">Editar</a>{% endif %}
+          {{ act(a.id, 'dismiss', 'Ignorar', '', group.kind) }}
+          </td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</details>
+{% endfor %}
+{% endif %}
+<datalist id="dl-categories">{% for v in lookups['categories'] %}<option value="{{ v }}">{% endfor %}</datalist>
+<datalist id="dl-motives">{% for v in lookups['motives'] %}<option value="{{ v }}">{% endfor %}</datalist>
+<datalist id="dl-methods">{% for v in lookups['methods'] %}<option value="{{ v }}">{% endfor %}</datalist>
+{% endblock %}

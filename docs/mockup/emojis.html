@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Finanças com emojis</title>
+<style>
+  :root {
+    --bg: #0E1117; --surface: #151A23; --surface-2: #1C2230; --border: #252C3A;
+    --text: #E6E8EE; --muted: #8A93A6; --accent: #8B5CF6; --accent-soft: rgba(139,92,246,.14);
+    --income: #22C55E; --expense: #F87171; --warn: #F59E0B;
+    --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --bg: #F4F5F9; --surface: #FFF; --surface-2: #F0F2F7; --border: #E3E6ED;
+    --text: #161A23; --muted: #5F6779; --accent: #7C3AED; --accent-soft: rgba(124,58,237,.1);
+    --income: #16A34A; --expense: #DC2626; --warn: #B45309;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; min-height: 100vh; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
+  .sidebar { width: 230px; flex-shrink: 0; padding: 22px 14px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .brand { font-weight: 700; font-size: 19px; color: var(--accent); margin: 0 10px 18px; }
+  .nav a { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 500; }
+  .nav a.active { background: var(--accent-soft); color: var(--accent); }
+  .nav a .badge { margin-left: auto; background: rgba(245,158,11,.18); color: var(--warn); border-radius: 999px; font-size: 11px; padding: 0 7px; }
+  .theme { margin-top: auto; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 7px; cursor: pointer; font: inherit; }
+  main { flex: 1; padding: 26px 30px 60px; max-width: 1300px; }
+  main > * + * { margin-top: 16px; }
+  h1 { margin: 0; font-size: 25px; }
+  h2 { margin: 0 0 12px; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 999px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; animation: rise .5s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .phrase { display: inline-flex; gap: 8px; align-items: center; background: rgba(34,197,94,.12); color: var(--income); padding: 6px 12px; border-radius: 999px; font-weight: 600; margin-top: 8px; }
+  .period { display: flex; gap: 8px; }
+  .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; color: var(--muted); font-size: 13px; }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .kpi { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+  .kpi .icon { position: absolute; right: 14px; top: 12px; font-size: 26px; opacity: .9; }
+  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; font-weight: 500; }
+  .kpi .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .trend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; width: fit-content; }
+  .up { color: var(--income); background: rgba(34,197,94,.12); }
+  .down { color: var(--expense); background: rgba(248,113,113,.12); }
+  .spark { height: 34px; margin-top: 6px; }
+  .spark path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 300; stroke-dashoffset: 300; animation: draw 1.4s ease forwards .3s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .bar { height: 9px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+  .bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); transform-origin: left; animation: grow 1.1s cubic-bezier(.2,.8,.2,1) both .2s; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .bar.ok span { background: var(--income); } .bar.near span { background: var(--warn); } .bar.over span { background: var(--expense); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .alerts li { margin: 6px 0; list-style: none; display: flex; gap: 10px; align-items: center; }
+  .alerts ul { padding: 0; margin: 0; }
+  .alerts button { margin-left: auto; }
+  .btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 9px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .budget-row { display: grid; grid-template-columns: 150px 1fr 120px; gap: 12px; align-items: center; margin: 10px 0; }
+  .budget-row .amt { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .donut { display: flex; gap: 18px; align-items: center; }
+  .legend { display: grid; gap: 6px; font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  svg .ring { animation: spin 1.2s ease both; transform-origin: 60px 60px; }
+  @keyframes spin { from { transform: rotate(-90deg) scale(.85); opacity: 0; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill.rule { background: rgba(34,197,94,.14); color: var(--income); }
+  .pill.sug { background: var(--surface-2); color: var(--muted); }
+  .pill.rev { background: rgba(245,158,11,.14); color: var(--warn); }
+  .quality-item { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .quality-item:last-child { border-bottom: 0; }
+  .quality-item .emoji { font-size: 22px; }
+  .quality-item select, .quality-item input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; }
+  .goal { display: flex; gap: 16px; align-items: center; }
+  .goal .emoji { font-size: 34px; }
+  .goal .bar { flex: 1; }
+  .milestones { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .legend-note { border: 1px dashed var(--border); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--muted); }
+  .counter { font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { body { flex-direction: column; } .sidebar { width: auto; } .budget-row { grid-template-columns: 110px 1fr 90px; } }
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">💜 Finanças</div>
+  <nav class="nav">
+    <a class="active" href="#">📊 Painel</a>
+    <a href="#">📋 Lançamentos</a>
+    <a href="#">🎯 Orçamento</a>
+    <a href="#">🏁 Metas e simuladores</a>
+    <a href="#">💰 Patrimônio</a>
+    <a href="#">📥 Importar <span class="badge">1</span></a>
+    <a href="#">🗂️ Importações</a>
+    <a href="#">🧹 Qualidade dos dados <span class="badge">8</span></a>
+  </nav>
+  <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'">🌙 / ☀️ Tema</button>
+</aside>
+
+<main>
+  <div class="legend-note">🧪 <strong>Mockup</strong> com dados fictícios — só para decidir onde os emojis, as animações e os novos indicadores ficam bons. Nada aqui é o app de verdade ainda.</div>
+
+  <section class="hello">
+    <div>
+      <span class="tag">Painel</span>
+      <h1>Olá, Ana 👋</h1>
+      <div class="phrase">🎉 Você guardou 24% da renda em novembro — melhor mês do semestre!</div>
+    </div>
+    <div class="period"><span class="chip on">📅 Mês</span><span class="chip">💼 Ciclo do salário</span><span class="chip">Últimos 6</span></div>
+  </section>
+
+  <section class="kpis">
+    <div class="card kpi"><span class="icon">💵</span><span class="label">Receitas</span><span class="value counter" data-to="5200">R$ 0</span><span class="trend up">▲ 4,0% vs. outubro</span>
+      <svg class="spark" viewBox="0 0 120 34"><path stroke="var(--income)" d="M2 26 L22 24 L42 25 L62 18 L82 20 L102 12 L118 10"/></svg></div>
+    <div class="card kpi"><span class="icon">🧾</span><span class="label">Gastos</span><span class="value counter" data-to="3950">R$ 0</span><span class="trend down">▲ 6,2% (gastou mais)</span>
+      <svg class="spark" viewBox="0 0 120 34"><path stroke="var(--expense)" d="M2 20 L22 22 L42 16 L62 18 L82 14 L102 15 L118 8"/></svg></div>
+    <div class="card kpi"><span class="icon">📈</span><span class="label">Resultado</span><span class="value counter" data-to="1250">R$ 0</span><span class="trend up">▲ R$ 180 vs. outubro</span>
+      <svg class="spark" viewBox="0 0 120 34"><path stroke="var(--accent)" d="M2 28 L22 22 L42 26 L62 16 L82 18 L102 10 L118 12"/></svg></div>
+    <div class="card kpi"><span class="icon">🐷</span><span class="label">Taxa de poupança</span><span class="value">24,0%</span><span class="trend up">▲ 2,1 p.p.</span><div class="bar ok"><span style="width:80%"></span></div><span class="note">meta: 30%</span></div>
+    <div class="card kpi"><span class="icon">🏦</span><span class="label">Patrimônio</span><span class="value counter" data-to="27970">R$ 0</span><span class="trend up">▲ R$ 1.430 no mês</span></div>
+    <div class="card kpi"><span class="icon">🌱</span><span class="label">Renda passiva</span><span class="value">R$ 312</span><span class="trend up">▲ 103% do CDI</span></div>
+    <div class="card kpi"><span class="icon">🛟</span><span class="label">Reserva de emergência</span><span class="value">R$ 15.400</span><div class="bar ok"><span style="width:100%"></span></div><span class="note">✅ 103% da meta · cobre 3,9 meses de gastos</span></div>
+    <div class="card kpi"><span class="icon">🔥</span><span class="label">Gasto por dia</span><span class="value">R$ 131</span><span class="trend down">▼ ritmo 8% acima do orçamento</span></div>
+  </section>
+
+  <section class="card alerts">
+    <h2>🔔 Atenção</h2>
+    <ul>
+      <li>🍔 <span><strong>Alimentação</strong> passou do orçamento (R$ 912 de R$ 800)</span><button class="btn">Ver gastos</button></li>
+      <li>🔁 <span><strong>Nuvem Fotos</strong> cobrado 2x este mês</span><button class="btn">Marcar duplicata</button></li>
+      <li>📥 <span>1 importação aguardando revisão</span><button class="btn primary">Revisar agora</button></li>
+      <li>🧹 <span>8 pendências na qualidade dos dados</span><button class="btn">Resolver</button></li>
+    </ul>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>🎯 Orçamento do mês</h2>
+      <div class="budget-row"><span>🍔 Alimentação</span><div class="bar over"><span style="width:100%"></span></div><span class="amt">114% · R$ 912</span></div>
+      <div class="budget-row"><span>🚗 Transporte</span><div class="bar near"><span style="width:88%"></span></div><span class="amt">88% · R$ 176</span></div>
+      <div class="budget-row"><span>🎮 Lazer</span><div class="bar ok"><span style="width:54%"></span></div><span class="amt">54% · R$ 216</span></div>
+      <div class="budget-row"><span>🏠 Casa</span><div class="bar ok"><span style="width:40%"></span></div><span class="amt">40% · R$ 40</span></div>
+      <div class="budget-row"><span>💊 Saúde</span><div class="bar ok"><span style="width:22%"></span></div><span class="amt">22% · R$ 22</span></div>
+      <div class="budget-row"><span>📶 Internet</span><div class="bar near"><span style="width:93%"></span></div><span class="amt">93% · R$ 140</span></div>
+      <p class="note">🟢 até 80% · 🟡 80–100% · 🔴 estourou</p>
+    </div>
+    <div class="card">
+      <h2>🍩 Para onde foi o dinheiro</h2>
+      <div class="donut">
+        <svg width="140" height="140" viewBox="0 0 120 120"><g class="ring">
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#8B5CF6" stroke-width="18" stroke-dasharray="95 264"/>
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#22C55E" stroke-width="18" stroke-dasharray="60 264" stroke-dashoffset="-95"/>
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#F59E0B" stroke-width="18" stroke-dasharray="45 264" stroke-dashoffset="-155"/>
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#F87171" stroke-width="18" stroke-dasharray="35 264" stroke-dashoffset="-200"/>
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#38BDF8" stroke-width="18" stroke-dasharray="29 264" stroke-dashoffset="-235"/>
+        </g><text x="60" y="64" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">R$ 3.950</text></svg>
+        <div class="legend">
+          <span><i style="background:#8B5CF6"></i>🍔 Alimentação 36%</span>
+          <span><i style="background:#22C55E"></i>🚗 Transporte 23%</span>
+          <span><i style="background:#F59E0B"></i>🎮 Lazer 17%</span>
+          <span><i style="background:#F87171"></i>🏠 Casa 13%</span>
+          <span><i style="background:#38BDF8"></i>📶 Internet 11%</span>
+        </div>
+      </div>
+      <p class="note">Novos gráficos possíveis: 📆 calendário de gastos (mapa de calor), 💧 fluxo receitas → categorias, 🧮 média dos últimos 3 meses por categoria.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🧹 Qualidade dos dados — resolver aqui mesmo</h2>
+    <div class="quality-item"><span class="emoji">👯</span><div><strong>Possível duplicata</strong> · linhas 40, 41 · Mercado Bom Preço · −R$ 52,30 em 14/03/2025</div><div><button class="btn">✅ São diferentes</button> <button class="btn primary">🗑️ Desconsiderar 1</button></div></div>
+    <div class="quality-item"><span class="emoji">🏷️</span><div><strong>Sem categoria</strong> · 12/09/2026 · PIX Fulano · −R$ 35,00</div><div><select><option>Escolha a categoria…</option><option>🎁 Presente</option><option>🍔 Alimentação</option></select> <button class="btn primary">Salvar</button></div></div>
+    <div class="quality-item"><span class="emoji">🔢</span><div><strong>Parcela invertida</strong> · linha 310 · 4/1 parece 1/4</div><div><button class="btn primary">🔄 Inverter</button> <button class="btn">Ignorar</button></div></div>
+    <div class="quality-item"><span class="emoji">✏️</span><div><strong>Variação de nome</strong> · “Pix” → “PIX” (38 linhas)</div><div><button class="btn">👍 Ok, já normalizado</button></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>💰 Investimentos × CDI</h2>
+      <table>
+        <tr><th>Ativo</th><th class="num">Ganho no mês</th><th class="num">% do CDI</th><th></th></tr>
+        <tr><td>🛟 Reserva diária</td><td class="num" style="color:var(--income)">▲ R$ 74,10</td><td class="num">101%</td><td>🟢</td></tr>
+        <tr><td>🚀 CDB 2028</td><td class="num" style="color:var(--income)">▲ R$ 55,90</td><td class="num">115%</td><td>🏆</td></tr>
+        <tr><td>🏛️ Tesouro IPCA+ 2035</td><td class="num" style="color:var(--income)">▲ R$ 31,20</td><td class="num">96%</td><td>🟡</td></tr>
+        <tr><td>📉 Fundo de ações</td><td class="num" style="color:var(--expense)">▼ R$ 96,00</td><td class="num">—</td><td>🔴</td></tr>
+        <tr><td>₿ Cripto</td><td class="num" style="color:var(--income)">▲ R$ 22,40</td><td class="num">—</td><td>🟢</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>🏁 Metas</h2>
+      <div class="goal"><span class="emoji">🛟</span><div style="flex:1"><strong>Reserva de emergência</strong><div class="bar ok"><span style="width:100%"></span></div><div class="milestones"><span>R$ 0</span><span>✅ R$ 15.000</span></div></div></div>
+      <br>
+      <div class="goal"><span class="emoji">🏖️</span><div style="flex:1"><strong>Aposentadoria aos 55</strong><div class="bar"><span style="width:2.3%"></span></div><div class="milestones"><span>R$ 28 mil</span><span>🎯 R$ 1,8 mi</span></div><span class="note">Com R$ 1.200/mês chega aos 63 · com R$ 2.500/mês chega aos 55 🚀</span></div></div>
+      <br>
+      <div class="goal"><span class="emoji">🚗</span><div style="flex:1"><strong>Simulador: carro</strong><div class="note">Parcela + custos = 19% da renda · ⚠️ acima de 15%</div></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📋 Revisão de importação (status com emoji)</h2>
+    <table>
+      <tr><th>Confiança</th><th>Data</th><th>Item</th><th class="num">Valor</th></tr>
+      <tr><td><span class="pill rule">✅ Regra</span></td><td>23/11</td><td>Padaria Central</td><td class="num">−R$ 25,80</td></tr>
+      <tr><td><span class="pill sug">💡 Sugestão</span></td><td>21/11</td><td>Streaming Plus</td><td class="num">−R$ 31,90</td></tr>
+      <tr><td><span class="pill rev">🔍 Revisar</span></td><td>05/11</td><td>Pix para você mesmo → 🏦 qual ativo?</td><td class="num">−R$ 3.000,00</td></tr>
+    </table>
+  </section>
+</main>
+<script>
+  // Count-up animation for KPI values (the real app would read the exact formatted value)
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  document.querySelectorAll(".counter").forEach((el) => {
+    const target = Number(el.dataset.to), start = performance.now();
+    const step = (now) => {
+      const t = Math.min((now - start) / 900, 1), eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = brl.format(target * eased);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+</script>
+</body>
+</html>

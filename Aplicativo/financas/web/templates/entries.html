@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Lançamentos · Finanças{% endblock %}
+{% block content %}
+{% set here = request.full_path %}
+<header class="page-head">
+  <h1>📋 Lançamentos</h1>
+  <p class="muted">Filtre, edite e exporte. Edições mudam só a camada tratada; o original fica guardado.</p>
+</header>
+
+<form method="get" class="card filters">
+  <label>De <input type="date" name="inicio" value="{{ f.start or '' }}"></label>
+  <label>Até <input type="date" name="fim" value="{{ f.end or '' }}"></label>
+  <label>Tipo
+    <select name="tipo">
+      <option value="">Todos</option>
+      {% for value, label in kind_labels.items() %}<option value="{{ value }}" {{ 'selected' if f.kind == value }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% for name, label, key, current in [('categoria', 'Categoria', 'categories', f.category), ('motivo', 'Motivo', 'motives', f.motive), ('forma', 'Forma', 'methods', f.payment_method)] %}
+  <label>{{ label }}
+    <select name="{{ name }}">
+      <option value="">Todas</option>
+      <option value="{{ none_value }}" {{ 'selected' if current == none_value }}>(vazio)</option>
+      {% for v in lookups[key] %}<option value="{{ v }}" {{ 'selected' if current == v }}>{{ v }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <label>Situação
+    <select name="situacao">
+      <option value="confirmed" {{ 'selected' if f.status == 'confirmed' }}>Valendo</option>
+      <option value="excluded" {{ 'selected' if f.status == 'excluded' }}>Desconsiderados</option>
+      <option value="all" {{ 'selected' if f.status == 'all' }}>Todos</option>
+    </select>
+  </label>
+  <label class="grow">Busca <input type="text" name="q" value="{{ f.text or '' }}" placeholder="item, descrição, extrato…"></label>
+  <div class="filter-actions">
+    <button class="btn primary">Filtrar</button>
+    <a class="btn" href="{{ url_for('entries', inicio='', fim='') }}">Tudo</a>
+    <a class="btn" href="{{ url_for('entries') }}">Este mês</a>
+  </div>
+</form>
+
+<section class="kpis">
+  <div class="card kpi"><span class="kpi-icon">📋</span><span class="label">Lançamentos</span><span class="value small-value">{{ summary['count'] }}</span></div>
+  <div class="card kpi ok"><span class="kpi-icon">💵</span><span class="label">Ganhos</span><span class="value small-value" data-count="{{ summary['income'] }}">{{ summary['income']|brl }}</span></div>
+  <div class="card kpi bad"><span class="kpi-icon">🧾</span><span class="label">Gastos</span><span class="value small-value" data-count="{{ summary['expense'] }}">{{ summary['expense']|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">📈</span><span class="label">Resultado</span><span class="value small-value">{{ (summary['income'] + summary['expense'])|brl }}</span></div>
+  <div class="card kpi"><span class="kpi-icon">🔄</span><span class="label">Transferências</span><span class="value small-value">{{ summary['transfer']|brl }}</span></div>
+</section>
+
+<section class="card">
+  <form method="post" action="{{ url_for('entries_bulk') }}" id="bulk-form" class="bulk-bar">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="voltar" value="{{ request.full_path }}">
+    {% for k, v in args.items() %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}
+    <strong>✏️ Alterar em massa</strong>
+    <select name="escopo" aria-label="Quais lançamentos">
+      <option value="selecionados">marcados (<span id="sel-count">0</span>)</option>
+      <option value="filtro">todos os {{ summary['count'] }} do filtro</option>
+    </select>
+    <select name="campo" id="bulk-field" aria-label="Campo">
+      <option value="category">Categoria</option><option value="motive">Motivo</option>
+      <option value="payment_method">Forma</option><option value="description">Descrição</option>
+      <option value="item">Item</option><option value="status">Situação</option>
+      <option value="excluir">🗑️ Excluir</option>
+    </select>
+    <input type="text" name="valor" id="bulk-value" list="bulk-dl-category" placeholder="novo valor (pode ser novo)">
+    <select name="valor_situacao" id="bulk-status" hidden><option value="confirmed">Valendo</option><option value="excluded">Desconsiderado</option></select>
+    <button class="btn small primary">Aplicar</button>
+    {% for key, values in [('category', lookups['categories']), ('motive', lookups['motives']), ('payment_method', lookups['methods']), ('item', lookups['items'])] %}
+    <datalist id="bulk-dl-{{ key }}">{% for v in values %}<option value="{{ v }}">{% endfor %}</datalist>{% endfor %}
+  </form>
+  <div class="toolbar">
+    <span class="muted">Página {{ page }} de {{ pages }}</span>
+    <a class="btn small primary" href="{{ url_for('entry_new', voltar=request.full_path) }}">➕ Novo lançamento</a>
+    <span class="spacer"></span>
+    <a class="btn small" href="{{ url_for('entries_export', fmt='xlsx', **args) }}">Exportar Excel</a>
+    <a class="btn small" href="{{ url_for('entries_export', fmt='csv', **args) }}">Exportar CSV</a>
+  </div>
+  {% if not rows %}
+    <p class="empty muted">Nenhum lançamento com esses filtros.</p>
+  {% else %}
+  <div class="table-wrap scroll tall"><table>
+    <thead><tr><th><input type="checkbox" id="check-all" aria-label="Marcar todos"></th><th>Data</th><th>Item</th><th>Categoria</th><th>Descrição</th><th>Motivo</th><th>Forma</th><th>Tipo</th><th>Parc.</th><th class="num">Valor</th><th>Origem</th><th></th></tr></thead>
+    <tbody>{% for e in rows %}
+      <tr class="{{ 'skipped' if e.status == 'excluded' }}">
+        <td><input type="checkbox" name="ids" value="{{ e.id }}" form="bulk-form" class="row-check" aria-label="Marcar"></td>
+        <td>{{ e.date|br_date }}</td>
+        <td>{{ e.item }}</td>
+        <td>{{ e.category|cat_emoji }} {{ e.category or '—' }}</td>
+        <td class="clip">{{ e.description or '' }}</td>
+        <td>{{ e.motive or '' }}</td>
+        <td>{{ e.payment_method or '' }}</td>
+        <td>{{ kind_labels[e.kind] }}</td>
+        <td>{% if e.installment_total and e.installment_total > 1 %}{{ e.installment_number }}/{{ e.installment_total }}{% endif %}</td>
+        <td class="num {{ 'pos' if e.kind == 'income' else 'neg' if e.kind == 'expense' }}">{{ e.amount_milli|brl }}</td>
+        <td class="muted small">{% if e.sheet_row %}planilha, linha {{ e.sheet_row }}{% elif e.raw_manual_row_id %}✍️ digitado{% else %}{{ e.file_name }}, linha {{ e.file_row }}{% endif %}</td>
+        <td><a class="btn small" href="{{ url_for('entry_edit_page', entry_id=e.id, voltar=here) }}">Editar</a></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if pages > 1 %}
+  <div class="pager">
+    {% if page > 1 %}<a class="btn small" href="{{ url_for('entries', pagina=page - 1, **args) }}">← Anterior</a>{% endif %}
+    {% if page < pages %}<a class="btn small" href="{{ url_for('entries', pagina=page + 1, **args) }}">Próxima →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+<script>
+  (function () {
+    const form = document.getElementById("bulk-form");
+    if (!form) return;
+    const checks = () => [...document.querySelectorAll(".row-check")];
+    const count = () => { document.getElementById("sel-count").textContent = checks().filter((c) => c.checked).length; };
+    document.getElementById("check-all").addEventListener("change", (e) => { checks().forEach((c) => (c.checked = e.target.checked)); count(); });
+    checks().forEach((c) => c.addEventListener("change", count));
+    const field = document.getElementById("bulk-field"), value = document.getElementById("bulk-value"), status = document.getElementById("bulk-status");
+    field.addEventListener("change", () => {
+      const f = field.value;
+      value.hidden = f === "status" || f === "excluir";
+      status.hidden = f !== "status";
+      value.setAttribute("list", "bulk-dl-" + f);
+    });
+    form.addEventListener("submit", (e) => {
+      const scope = form.escopo.value, n = scope === "filtro" ? "{{ summary['count'] }}" : checks().filter((c) => c.checked).length;
+      const verb = field.value === "excluir" ? "Excluir" : "Alterar";
+      if (!confirm(`${verb} ${n} lançamento(s)?`)) e.preventDefault();
+    });
+  })();
+</script>
+{% endblock %}

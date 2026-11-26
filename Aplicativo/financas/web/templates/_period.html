@@ -1,0 +1,31 @@
+<form method="get" class="card period" id="period-form" data-page="{{ request.path }}">
+  <label>Período
+    <select name="modo">
+      <option value="mes" {{ 'selected' if sel.mode == 'mes' }}>Mês calendário</option>
+      <option value="ciclo" {{ 'selected' if sel.mode == 'ciclo' }}>Ciclo do salário</option>
+    </select>
+  </label>
+  <label>Intervalo
+    <select name="intervalo">
+      {% for key, label in ranges.items() %}<option value="{{ key }}" {{ 'selected' if sel.preset == key }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="custom-range">De <input type="date" name="inicio" value="{{ sel.start.isoformat() if sel.preset == 'custom' else '' }}"></label>
+  <label class="custom-range">Até <input type="date" name="fim" value="{{ sel.end.isoformat() if sel.preset == 'custom' else '' }}"></label>
+  <span class="muted small period-label">{{ sel.start.strftime('%d/%m/%Y') }} a {{ sel.end.strftime('%d/%m/%Y') }}</span>
+  <button class="btn small">Aplicar</button>
+</form>
+<script>
+  (function () {
+    const form = document.getElementById("period-form");
+    const key = "periodo";
+    const toggle = () => form.classList.toggle("show-custom", form.intervalo.value === "custom");
+    toggle();
+    form.intervalo.addEventListener("change", () => { toggle(); if (form.intervalo.value !== "custom") form.submit(); });
+    form.modo.addEventListener("change", () => form.submit());
+    try {
+      if (location.search) localStorage.setItem(key, location.search);
+      else if (localStorage.getItem(key)) location.replace(location.pathname + localStorage.getItem(key));
+    } catch (e) {}
+  })();
+</script>
