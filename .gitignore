@@ -17,6 +17,9 @@ Importar extratos.bat
 # Synthetic test fixtures are the only allowed data files
 !Aplicativo/tests/fixtures/
 !Aplicativo/tests/fixtures/**
+# Fictitious example statements shipped for trying the import
+!exemplos/
+!exemplos/*.csv
 
 # Tooling
 .venv/

@@ -145,6 +145,7 @@ td.usage .bar { flex: 1; }
 .flash { border-radius: 12px; padding: 10px 14px; border: 1px solid var(--border); background: var(--surface); }
 .flash.error { border-color: var(--expense); color: var(--expense); }
 .flash.ok { border-color: var(--income); color: var(--income); }
+.flash.example { border-color: var(--accent); border-style: dashed; margin-bottom: 12px; }
 ul.plain { margin: 0; padding-left: 18px; line-height: 1.8; }
 .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
 

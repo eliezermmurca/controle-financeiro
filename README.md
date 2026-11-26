@@ -8,7 +8,7 @@ simuladores de financiamento.
 Também é um projeto de portfólio de engenharia de dados: camadas bruta → tratada → relatórios,
 dinheiro em inteiros, migração reconciliada centavo a centavo e testes para toda a lógica de valores.
 
-> As telas abaixo usam **dados fictícios** (`python -m financas.demo`). Versão **1.0.0**.
+> As telas abaixo usam **dados fictícios** (`python -m financas.demo`). Versão **1.1.0**.
 
 | Painel | Lançamentos |
 |---|---|
@@ -29,6 +29,7 @@ dinheiro em inteiros, migração reconciliada centavo a centavo e testes para to
 | 📥 **Importar** | Arraste os CSVs do Nubank, revise, confirme ou desfaça o lote inteiro. |
 | 🧹 **Qualidade dos dados** | Duplicatas, campos vazios e outras pendências, resolvidas na própria tela. |
 | 🏷️ **Categorias** | Criar, renomear e juntar categorias, motivos e formas de pagamento. |
+| ⚙️ **Dados** | Carregar dados de exemplo num banco vazio ou **apagar tudo e recomeçar** (com cópia de segurança antes). |
 | 👁️ **Ocultar valores** | Borra todos os valores em R$ para tirar prints e mostrar a tela a outras pessoas. |
 
 ## Instalação (Windows)
@@ -37,8 +38,9 @@ dinheiro em inteiros, migração reconciliada centavo a centavo e testes para to
    Na primeira tela do instalador, marque **"Add python.exe to PATH"**.
 2. Descompacte o `.zip` (ou clone o repositório) numa pasta do computador.
 3. Dê dois cliques em **`Abrir Financas.bat`**. Na primeira vez ele cria o ambiente em
-   `%LOCALAPPDATA%\ControleFinanceiro\.venv`, instala as dependências, cria o banco vazio e
-   abre o navegador em <http://127.0.0.1:8000>. Feche a janela preta para encerrar.
+   `%LOCALAPPDATA%\ControleFinanceiro\.venv`, instala as dependências, cria o banco já com
+   **dados fictícios de exemplo** e abre o navegador em <http://127.0.0.1:8000>. Feche a janela
+   preta para encerrar.
 
 O app só escuta em `127.0.0.1` (não fica acessível na rede) e funciona sem internet. As únicas
 chamadas externas são: CDI, IPCA e Selic no Banco Central (semanal) e valores de veículos na
@@ -59,7 +61,17 @@ Para ver o app com dados fictícios, sem tocar nos seus: `& $py -m financas.demo
 
 ## Primeiro uso
 
-O app começa **vazio**. Use o que fizer sentido para você:
+Na primeira abertura o app vem com **dados fictícios** (a "Ana": 14 meses de salário e gastos,
+investimentos, um carro e duas metas) para você explorar todas as telas. Uma faixa no topo avisa
+enquanto eles estiverem lá. Para testar a importação, use os extratos fictícios da pasta
+[`exemplos/`](exemplos/LEIA-ME.md).
+
+**Para usar os seus dados:** **⚙️ Dados → Apagar todos os dados** (digite `APAGAR`). Uma cópia
+completa é salva antes em `Aplicativo/data/backups/` e o app volta vazio. Se quiser rever o
+exemplo depois, o mesmo lugar tem **Carregar dados de exemplo** (só com o banco vazio).
+Se a planilha antiga (abaixo) ou o arquivo de saldos estiverem na pasta, o exemplo não é carregado.
+
+Depois, use o que fizer sentido para você:
 
 | Passo | O que fazer |
 |---|---|
@@ -141,10 +153,11 @@ campos vazios, variações de nome (`Pix`/`PIX`), valores com 3 casas decimais e
 
 ```
 Abrir Financas.bat          inicia o app (cria a venv na primeira vez)
+exemplos/                   extratos fictícios no formato Nubank para testar a importação
 Aplicativo/
   financas/
     parsers/                planilha, cartão Nubank, conta Nubank, arquivo de ativos
-    services/               migração, importação, rendimento, períodos, financiamentos, metas, mercado, FIPE
+    services/               migração, importação, dados de exemplo, rendimento, períodos, financiamentos, metas, mercado, FIPE
     repositories/           SQL
     db/migrations/          001…008 numeradas
     web/                    rotas, templates, CSS, JS e bibliotecas locais

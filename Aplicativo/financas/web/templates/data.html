@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Dados · Finanças{% endblock %}
+{% block content %}
+<header class="page-head">
+  <h1>⚙️ Dados</h1>
+  <p class="muted">Tudo fica só neste computador, no arquivo <code>Aplicativo/data/financas.db</code>.</p>
+</header>
+<section class="kpis">
+  <div class="card kpi"><span class="label">Lançamentos</span><span class="value">{{ counts.entries }}</span></div>
+  <div class="card kpi"><span class="label">Investimentos e bens</span><span class="value">{{ counts.assets }}</span></div>
+  <div class="card kpi"><span class="label">Metas</span><span class="value">{{ counts.goals }}</span></div>
+  <div class="card kpi"><span class="label">Importações de extrato</span><span class="value">{{ counts.imports }}</span></div>
+  <div class="card kpi"><span class="label">Regras de categoria</span><span class="value">{{ counts.rules }}</span></div>
+</section>
+<section class="grid-2">
+  <section class="card">
+    <h2>🧪 Dados de exemplo</h2>
+    {% if example %}
+      <p>Você está usando <strong>dados fictícios</strong> (a "Ana", um salário de exemplo, gastos, investimentos, um carro e duas metas). Eles servem para conhecer o app. Quando quiser usar os seus, apague tudo ao lado.</p>
+    {% elif empty %}
+      <p>O banco está vazio. Carregue cerca de 14 meses de dados fictícios para explorar todas as telas antes de usar os seus.</p>
+      <form method="post" action="{{ url_for('data_example') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="btn primary">🧪 Carregar dados de exemplo</button>
+      </form>
+    {% else %}
+      <p class="muted">Seu banco já tem dados. Os dados de exemplo só podem ser carregados num banco vazio.</p>
+    {% endif %}
+    <p class="muted">Para testar a importação, use os extratos fictícios da pasta <code>exemplos/</code> em <a href="{{ url_for('import_page') }}">📥 Importar</a>.</p>
+  </section>
+  <section class="card">
+    <h2>🧹 Apagar tudo e recomeçar</h2>
+    <p>Remove lançamentos, importações, investimentos, bens, metas, orçamento, regras e configurações. O app volta como novo, vazio.</p>
+    <p class="muted">Antes de apagar, uma cópia de segurança completa é salva em <code>Aplicativo/data/backups/</code> (as 30 mais recentes são mantidas). A planilha e os arquivos de extrato não são tocados.</p>
+    <form method="post" action="{{ url_for('data_erase') }}" class="row-form" onsubmit="return confirm('Apagar todos os dados? Só será possível voltar pela cópia de segurança.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="text" name="confirmar" placeholder="Digite {{ confirm_word }}" required autocomplete="off" pattern="{{ confirm_word }}" aria-label="Confirmação">
+      <button class="btn danger">🗑️ Apagar todos os dados</button>
+    </form>
+  </section>
+</section>
+{% endblock %}

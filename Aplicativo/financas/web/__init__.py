@@ -11,9 +11,18 @@ from financas.db import connect
 from financas.money import format_brl, format_input
 from financas.repositories import entries as entries_repo
 from financas.repositories.dashboard import pending_counts
-from financas.services import quality_actions
+from financas.services import example_data, quality_actions
 from financas.services.quality import build_report
-from financas.web import dashboard, emoji, entries, imports, lists, patrimony, simulators
+from financas.web import (
+    dashboard,
+    data_admin,
+    emoji,
+    entries,
+    imports,
+    lists,
+    patrimony,
+    simulators,
+)
 
 
 def _br_date(iso: str | None) -> str:
@@ -75,9 +84,10 @@ def create_app(paths: Paths) -> Flask:
     def nav_badges():
         """Pending counts shown next to the menu items."""
         try:
-            return {"badges": pending_counts(db())}
+            conn = db()
+            return {"badges": pending_counts(conn), "example_data": example_data.is_loaded(conn)}
         except Exception:  # the menu must render even if the DB is not migrated yet
-            return {"badges": {}}
+            return {"badges": {}, "example_data": False}
 
     @app.get("/")
     def home():
@@ -115,4 +125,5 @@ def create_app(paths: Paths) -> Flask:
     dashboard.register(app, db)
     simulators.register(app, db)
     lists.register(app, db)
+    data_admin.register(app, db, paths)
     return app

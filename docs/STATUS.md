@@ -1,6 +1,6 @@
 # Status
 
-**Version:** 1.0.0 (2026-11-26) — all 6 phases delivered, plus the post-phase requests below.
+**Version:** 1.1.0 (2026-11-26) — all 6 phases delivered, plus the post-phase requests below.
 **Next step:** feedback from test users; only requested changes.
 Personal working notes (real balances, open data questions) live in the gitignored
 `Aplicativo/data/notas_privadas_STATUS.md`, never in the repository.
@@ -13,8 +13,9 @@ Personal working notes (real balances, open data questions) live in the gitignor
 - Phase 5: dashboard (KPIs, charts, alerts), budget, goals, retirement and purchase simulators, light/dark theme.
 - Phase 6: BCB market data (CDI 12, IPCA 433, Selic 11) with cache and offline mode, comparison with CDI/IPCA, README.
 - After the phases (user requests): emojis and animations; KPI trends and sparklines; quality page resolves alerts in place; manual entries; bulk edit; categories page (create/rename/merge); financing simulators (SAC, Price, IOF, CET, consórcio) and everyday calculators; user goals; physical goods with FIPE market value; privacy mode (👁️) for screenshots; fewer false alerts (description + stable value).
+- 1.1.0: a fresh install (no spreadsheet, no seed file) starts with fictitious example data and a banner; "⚙️ Dados" page to load the example into an empty DB or erase everything (typed `APAGAR`, full backup first, schema rebuilt because raw tables are immutable); fictitious Nubank statements in `exemplos/`.
 
-## Validation (v1.0.0)
+## Validation (v1.1.0)
 - `ruff check` clean; full `pytest` suite green.
 - Clean install from the release zip with a new venv, no data and no internet: all pages load; market/FIPE refresh fail gracefully and keep the cache.
 

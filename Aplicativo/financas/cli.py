@@ -13,7 +13,7 @@ from financas.db import connect, migrate
 from financas.money import format_brl, milli_to_decimal
 from financas.parsers import master_sheet
 from financas.repositories import reports
-from financas.services import fipe, market, patrimony
+from financas.services import data_admin, fipe, market, patrimony
 from financas.services.migration import (
     SpreadsheetChangedError,
     migrate_history,
@@ -152,12 +152,28 @@ def cmd_seed_assets(paths: Paths) -> int:
 
 
 def cmd_start(paths: Paths) -> int:
+    first_run = not paths.db.exists()
     if paths.master_sheet.exists():
         cmd_migrate_history(paths)
     if paths.seed_assets is not None and paths.seed_assets.exists():
         cmd_seed_assets(paths)
+    if first_run and not paths.master_sheet.exists():
+        _load_example(paths)
     threading.Thread(target=_refresh_market, args=(paths,), daemon=True).start()
     return cmd_serve(paths, open_browser=True)
+
+
+def _load_example(paths: Paths) -> None:
+    """Fresh install without a spreadsheet: start with fictitious data to explore."""
+    conn = connect(paths.db)
+    try:
+        migrate(conn, paths.backups)
+        if data_admin.is_empty(conn):
+            data_admin.load_example(conn, paths.backups, date.today())
+            print("Primeira abertura: carregados dados fictícios de exemplo.")
+            print("Para usar os seus, abra Dados > Apagar tudo.")
+    finally:
+        conn.close()
 
 
 def _refresh_market(paths: Paths) -> None:

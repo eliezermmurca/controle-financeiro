@@ -39,6 +39,9 @@ Resume work from `docs/STATUS.md` and the current phase in `docs/PHASES.md`.
 3. Update `docs/STATUS.md` (no personal data: real figures go to the gitignored `Aplicativo/data/notas_privadas_STATUS.md`); commit locally. Push only when the user asks: the GitHub repo is public.
 4. Reply in pt-BR, <15 lines: delivered, acceptance output, numbered test steps, risks. Stop.
 
+## Publishing
+- GitHub `origin` (public) holds a squashed history without personal data; local `main` keeps the full private history. Publish with a new commit on top of `origin/main`: `git commit-tree HEAD^{tree} -p origin/main -m "..."`, then push that sha to `refs/heads/main`. Release zip: `git archive --format=zip --prefix=controle-financeiro/ -o controle-financeiro-vX.Y.Z.zip HEAD`.
+
 ## Commands (PowerShell, from `Aplicativo/`)
 - Venv: `%LOCALAPPDATA%\ControleFinanceiro\.venv` (outside OneDrive). `$py="$env:LOCALAPPDATA\ControleFinanceiro\.venv\Scripts\python.exe"`
 - Tests: `& $py -m pytest -q -x` · Lint: `& $py -m ruff check .`
