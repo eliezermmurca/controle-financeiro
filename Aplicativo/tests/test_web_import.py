@@ -99,3 +99,25 @@ def test_self_alias_add_and_remove(client):
     assert "Fulano Teste" in client.get("/importar").get_data(as_text=True)
     client.post("/importar/meus-nomes", data={"csrf": token, "remove": "Fulano Teste"})
     assert "Nenhum nome cadastrado" in client.get("/importar").get_data(as_text=True)
+
+
+def test_template_download_parses_back(client):
+    response = client.get("/importar/modelo.csv")
+    assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
+    from financas.parsers.detect import parse_statement
+
+    assert parse_statement("modelo.csv", response.data).format == "generic_csv"
+
+
+def test_health_and_shutdown(client, monkeypatch):
+    import threading
+
+    started = []
+    monkeypatch.setattr(
+        threading, "Timer", lambda *a, **k: type("T", (), {"start": lambda s: started.append(a)})()
+    )
+    assert client.get("/saude").data == b"financas"
+    html = client.get("/importar").get_data(as_text=True)
+    token = re.search(r'name="csrf" value="([0-9a-f]+)"', html)[1]
+    response = client.post("/encerrar", data={"csrf": token})
+    assert "Finanças encerrado" in response.get_data(as_text=True) and len(started) == 1

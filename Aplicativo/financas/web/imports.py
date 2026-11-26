@@ -3,12 +3,14 @@
 import json
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, url_for
 
 from financas.config import Paths
 from financas.db import transaction
+from financas.parsers import generic_csv
+from financas.parsers.statement import AccountChoice
 from financas.repositories import statements as repo
 from financas.services import importer
 
@@ -50,12 +52,27 @@ def register(app: Flask, db: Callable, paths: Paths) -> None:
             active="import",
             aliases=repo.self_aliases(conn),
             pending=pending,
+            accounts=repo.accounts(conn),
+        )
+
+    @app.get("/importar/modelo.csv")
+    def import_template():
+        body = generic_csv.template_csv(date.today()).encode("utf-8-sig")
+        return Response(
+            body,
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=modelo_importacao.csv"},
         )
 
     @app.post("/importar")
     def import_upload():
         uploads = [(f.filename or "", f.read()) for f in request.files.getlist("files") if f]
-        result = importer.stage_upload(db(), uploads, datetime.now())
+        choice = AccountChoice(
+            name=(request.form.get("conta") or "").strip()[:60] or "Outra conta",
+            kind="card" if request.form.get("tipo_conta") == "card" else "checking",
+            invert_sign=request.form.get("inverter") == "1",
+        )
+        result = importer.stage_upload(db(), uploads, datetime.now(), choice)
         for error in result.errors:
             flash(error, "error")
         if result.batch_id is None:

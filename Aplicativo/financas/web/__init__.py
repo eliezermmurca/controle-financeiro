@@ -1,6 +1,8 @@
 """Flask app factory. Routes only handle HTTP; logic lives in services."""
 
+import os
 import secrets
+import threading
 from datetime import date, datetime
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
@@ -88,6 +90,17 @@ def create_app(paths: Paths) -> Flask:
             return {"badges": pending_counts(conn), "example_data": example_data.is_loaded(conn)}
         except Exception:  # the menu must render even if the DB is not migrated yet
             return {"badges": {}, "example_data": False}
+
+    @app.get("/saude")
+    def health():
+        """Lets the launcher tell this app apart from another program on the port."""
+        return "financas", 200, {"Content-Type": "text/plain"}
+
+    @app.post("/encerrar")
+    def shutdown():
+        """Stop the background server (the launcher runs it without a console window)."""
+        threading.Timer(0.5, os._exit, args=(0,)).start()
+        return render_template("shutdown.html")
 
     @app.get("/")
     def home():

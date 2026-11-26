@@ -10,6 +10,7 @@ from financas.money import parse_dot_decimal
 from financas.parsers.statement import StatementLine
 
 HEADER = ["Data", "Valor", "Identificador", "Descrição"]
+KIND = "checking"
 FORMAT = "nubank_account"
 ACCOUNT = "Nubank Conta"
 

@@ -1,14 +1,14 @@
 # 💜 Finanças — controle financeiro pessoal
 
 Aplicativo web local, de um usuário só, que substitui o lançamento manual numa planilha de Excel.
-Importa extratos do Nubank, evita duplicatas, categoriza com regras que aprendem, acompanha
+Importa extratos dos principais bancos (OFX ou CSV), evita duplicatas, categoriza com regras que aprendem, acompanha
 patrimônio, investimentos e bens (com tabela FIPE) e mostra relatórios, orçamento, metas e
 simuladores de financiamento.
 
 Também é um projeto de portfólio de engenharia de dados: camadas bruta → tratada → relatórios,
 dinheiro em inteiros, migração reconciliada centavo a centavo e testes para toda a lógica de valores.
 
-> As telas abaixo usam **dados fictícios** (`python -m financas.demo`). Versão **1.1.0**.
+> As telas abaixo usam **dados fictícios** (`python -m financas.demo`). Versão **1.2.0**.
 
 | Painel | Lançamentos |
 |---|---|
@@ -26,21 +26,61 @@ dinheiro em inteiros, migração reconciliada centavo a centavo e testes para to
 | 🏁 **Metas** | Metas próprias (valor, data, quanto guardar por mês), reserva de emergência, economia mensal e aposentadoria. |
 | 🧮 **Simuladores** | Financiamento imobiliário (SAC/Price), veículo, pessoal, consignado e consórcio com IOF, seguros, tarifas e **CET**; impacto nas suas finanças; calculadoras (à vista × parcelado, CET de proposta, quitação antecipada, amortização extra, juntar × financiar). |
 | 💰 **Patrimônio** | Investimentos, saldos do mês, rendimento × CDI e IPCA, renda passiva, vencimentos e **bens** (carro/moto com valor **FIPE**, imóveis). |
-| 📥 **Importar** | Arraste os CSVs do Nubank, revise, confirme ou desfaça o lote inteiro. |
+| 📥 **Importar** | Extratos de **Itaú, Bradesco, Santander, BB, Caixa, Inter, C6, Nubank** e outros (OFX ou CSV), ou **qualquer CSV** com data, descrição e valor (há um arquivo modelo). Revise, confirme ou desfaça o lote inteiro. |
 | 🧹 **Qualidade dos dados** | Duplicatas, campos vazios e outras pendências, resolvidas na própria tela. |
 | 🏷️ **Categorias** | Criar, renomear e juntar categorias, motivos e formas de pagamento. |
 | ⚙️ **Dados** | Carregar dados de exemplo num banco vazio ou **apagar tudo e recomeçar** (com cópia de segurança antes). |
 | 👁️ **Ocultar valores** | Borra todos os valores em R$ para tirar prints e mostrar a tela a outras pessoas. |
 
+## Bancos que dá para importar
+
+| Banco | Como exportar o extrato | Conta | Cartão |
+|---|---|---|---|
+| **Nubank** | App → extrato/fatura → exportar **CSV** (ou OFX) | ✅ | ✅ |
+| **Itaú** | Extrato → *Salvar em outros formatos* → **OFX/Money 2000** | ✅ | OFX ou modelo¹ |
+| **Bradesco** | Saldos e extratos → salvar como **OFX (Money 2000)** | ✅ | OFX ou modelo¹ |
+| **Santander** | Conta corrente → extrato → exportar **Money 2000 (OFX)** | ✅ | OFX ou modelo¹ |
+| **Banco do Brasil** | Conta corrente → extrato → exportar **Money 2000+ (OFX)** | ✅ | modelo¹ |
+| **Caixa** | Extrato por período → arquivo para gerenciadores → **OFX** | ✅ | OFX ou modelo¹ |
+| **Inter** | Conta digital → extrato → **Exportar OFX** | ✅ | OFX ou modelo¹ |
+| **C6 Bank** | Conta → extrato → exportar **OFX** | ✅ | OFX ou modelo¹ |
+| BTG, Original, PagBank, Mercado Pago, PicPay, Safra, Neon, Sicredi, Sicoob | exportar **OFX** | ✅ | OFX ou modelo¹ |
+| **Qualquer outro** ou sua planilha | **CSV** com Data, Descrição e Valor (ou Débito/Crédito), ou o [arquivo modelo](exemplos/modelo_importacao.csv) | ✅ | ✅ |
+
+- **OFX** é o formato padrão que os bancos brasileiros oferecem (também chamado "Money 2000").
+  O app reconhece o banco pelo código do arquivo e cria a conta sozinho ("Itaú Conta",
+  "Inter Cartão"…). Os menus mudam de tempos em tempos; procure por *exportar* no extrato.
+- **CSV:** o app acha as colunas pelo nome, aceita `;` ou `,`, pula títulos acima da tabela e
+  avisa as linhas de saldo/total que deixou de fora. Você escolhe a conta na hora do envio.
+- ¹ Nem todo banco exporta a **fatura do cartão** em OFX (o Banco do Brasil, por exemplo, oferece TXT). Nesse caso, copie as linhas para o modelo CSV e marque *cartão* na hora de importar.
+- Os bancos não publicam arquivos de exemplo; os testes usam extratos fictícios nesses formatos
+  (pasta [`exemplos/`](exemplos/LEIA-ME.md)). Se o arquivo do seu banco não for reconhecido, a
+  tela mostra o motivo e a linha.
+
 ## Instalação (Windows)
 
-1. Instale o **Python 3.12 ou mais novo** em <https://www.python.org/downloads/>.
-   Na primeira tela do instalador, marque **"Add python.exe to PATH"**.
-2. Descompacte o `.zip` (ou clone o repositório) numa pasta do computador.
-3. Dê dois cliques em **`Abrir Financas.bat`**. Na primeira vez ele cria o ambiente em
-   `%LOCALAPPDATA%\ControleFinanceiro\.venv`, instala as dependências, cria o banco já com
-   **dados fictícios de exemplo** e abre o navegador em <http://127.0.0.1:8000>. Feche a janela
-   preta para encerrar.
+**Jeito fácil (recomendado):**
+
+1. Baixe o `.zip` da versão e descompacte (botão direito → **Extrair tudo**).
+2. Dê dois cliques em **`Instalar Financas.bat`**. Se o Windows avisar que o arquivo veio da
+   internet, clique em **Mais informações → Executar assim mesmo**.
+3. Pronto. O instalador:
+   - instala o **Python** sozinho, se faltar (pelo `winget` do Windows; precisa de internet);
+   - copia o app para `%LOCALAPPDATA%\Programs\Financas` (não precisa de administrador);
+   - instala os componentes e cria o atalho **Finanças**, com ícone próprio, na área de
+     trabalho e no menu Iniciar;
+   - registra o app em **Configurações → Apps instalados**, de onde dá para desinstalar;
+   - abre o app no navegador, já com **dados fictícios de exemplo**.
+
+Depois, abra sempre pelo atalho **Finanças**: o app roda em segundo plano, sem janela preta. Para
+fechar, use **⏻ Encerrar app** no menu. Para atualizar, rode o instalador da versão nova: seus
+dados são mantidos. Ao desinstalar, ele pergunta se deve apagar os dados ou guardar uma cópia em
+**Documentos**.
+
+**Sem instalar (pasta portátil):** com o Python 3.12+ já instalado, dê dois cliques em
+**`Abrir Financas.bat`** dentro da pasta descompactada. Ele cria o ambiente em
+`%LOCALAPPDATA%\ControleFinanceiro\.venv` e o atalho na área de trabalho. Mensagens ficam em
+`Aplicativo/data/financas.log`; para ver o console, use `Abrir Financas.bat --console`.
 
 O app só escuta em `127.0.0.1` (não fica acessível na rede) e funciona sem internet. As únicas
 chamadas externas são: CDI, IPCA e Selic no Banco Central (semanal) e valores de veículos na
@@ -76,7 +116,7 @@ Depois, use o que fizer sentido para você:
 | Passo | O que fazer |
 |---|---|
 | Seu nome e metas | **Metas** → preencha nome, meta da reserva e premissas da aposentadoria. |
-| Extratos Nubank | **Importar** → cadastre seus nomes (para reconhecer Pix para você mesmo) → arraste os CSVs → revise → **Confirmar**. |
+| Extratos | **Importar** → cadastre seus nomes (para reconhecer Pix para você mesmo) → arraste os arquivos (OFX do seu banco, CSV do Nubank ou de outro banco, ou CSV no modelo) → revise → **Confirmar**. Veja os [bancos suportados](#bancos-que-dá-para-importar). |
 | Lançar à mão | **Lançamentos → ➕ Novo lançamento** (dinheiro, outros bancos…). |
 | Investimentos | **Patrimônio → ➕ Novo investimento** e, todo mês, **Atualizar saldos do mês** (valores brutos de IR). |
 | Bens | **Patrimônio → 🚗 Bens → ➕ Carro/moto** e busque o valor na FIPE. |
@@ -96,7 +136,7 @@ de `Aplicativo/data/seed_ativos.csv` (formato no topo de `financas/parsers/asset
 flowchart LR
     subgraph Fontes
         X[Planilha antiga<br/>somente leitura]
-        C[CSVs Nubank<br/>cartão e conta]
+        C[Extratos OFX e CSV<br/>Nubank, Itaú, BB, Inter…]
         M[Digitação na tela]
         B[API SGS<br/>Banco Central]
         F[Tabela FIPE]
@@ -140,7 +180,8 @@ campos vazios, variações de nome (`Pix`/`PIX`), valores com 3 casas decimais e
 
 - **Dinheiro em milésimos de real (inteiros).** Planilhas antigas podem ter valores com 3 casas (ex.: −49,825); guardar em centavos perderia informação. Conversões só por `Decimal`; a tela arredonda para 2 casas.
 - **Reconciliação como critério de aceite.** Ganhos e gastos de cada mês batem com a planilha com diferença zero; o lado "planilha" é calculado da camada bruta.
-- **Deduplicação.** Conta: `Identificador` do banco. Cartão: impressão digital (conta, data, valor, descrição normalizada e **número da ocorrência** no arquivo), então duas compras iguais no mesmo dia continuam valendo. Também procura o lançamento no histórico e marca como "já lançado".
+- **Outros bancos.** Os bancos não publicam arquivos de exemplo, mas Itaú, Bradesco, Santander, Banco do Brasil, Caixa, Inter e C6 exportam **OFX** ("Money 2000"), que é padrão; por isso ele é o formato recomendado. Para CSV, o app acha as colunas pelo nome (Data, Descrição/Histórico/Lançamento, Valor ou Débito/Crédito, Identificador/Documento), aceita `;` ou `,`, UTF-8 ou Windows-1252, pula títulos acima do cabeçalho e **avisa** as linhas de saldo/total que deixou de fora.
+- **Deduplicação.** Conta: `Identificador` do banco (ou `FITID` do OFX). Cartão: impressão digital (conta, data, valor, descrição normalizada e **número da ocorrência** no arquivo), então duas compras iguais no mesmo dia continuam valendo. Também procura o lançamento no histórico e marca como "já lançado".
 - **Nada entra sem revisão.** O upload grava a camada bruta e um lote pendente; só "Confirmar" escreve lançamentos. Um lote inteiro pode ser desfeito. Backup automático antes de migração, importação e desfazer (mantém 30).
 - **Transferências.** Aplicações, resgates e Pix para você mesmo são `transfer` e ficam ligados a um ativo; servem para o rendimento, não para receitas e gastos.
 - **Rendimento.** `ganho = saldo final − saldo inicial − aportes + resgates`; taxa = ganho ÷ (saldo inicial + ½ fluxo líquido). Mês sem saldo: o ganho cobre o intervalo. Valores **brutos** de IR. Bens e conta corrente não contam como renda passiva.
@@ -152,16 +193,18 @@ campos vazios, variações de nome (`Pix`/`PIX`), valores com 3 casas decimais e
 ## Estrutura
 
 ```
-Abrir Financas.bat          inicia o app (cria a venv na primeira vez)
-exemplos/                   extratos fictícios no formato Nubank para testar a importação
+Instalar Financas.bat       instalador (Python, atalhos, Apps instalados, desinstalar)
+Abrir Financas.bat          uso portátil: prepara, cria o atalho e inicia em segundo plano
+instalador/                 instalar.ps1 e desinstalar.ps1
+exemplos/                   extratos fictícios (Nubank, OFX, outro banco) e o modelo de importação
 Aplicativo/
   financas/
-    parsers/                planilha, cartão Nubank, conta Nubank, arquivo de ativos
+    parsers/                planilha, Nubank (cartão e conta), OFX, CSV genérico, arquivo de ativos
     services/               migração, importação, dados de exemplo, rendimento, períodos, financiamentos, metas, mercado, FIPE
     repositories/           SQL
     db/migrations/          001…008 numeradas
     web/                    rotas, templates, CSS, JS e bibliotecas locais
-    cli.py · demo.py
+    cli.py · launcher.py · demo.py
   tests/                    pytest + fixtures sintéticas
   data/                     banco e backups (fora do Git)
 docs/                       STATUS, PHASES, imagens e mockup

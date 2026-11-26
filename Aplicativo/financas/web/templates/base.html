@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Finanças{% endblock %}</title>
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark"; document.documentElement.dataset.privacy = localStorage.getItem("privacy") || "off"; } catch (e) {}</script>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
@@ -21,6 +22,10 @@
     </nav>
     <button type="button" class="btn small privacy-toggle" id="privacy-toggle" title="Ocultar valores para mostrar a tela a outras pessoas">👁️ Ocultar valores</button>
     <button type="button" class="btn small theme-toggle" id="theme-toggle">🌙 / ☀️ Tema</button>
+    <form method="post" action="{{ url_for('shutdown') }}" class="shutdown-form" onsubmit="return confirm('Encerrar o Finanças? Para abrir de novo, use o atalho Finanças.')">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button class="btn small" title="Fecha o app que roda em segundo plano">⏻ Encerrar app</button>
+    </form>
   </aside>
   <main class="content">
     {% if example_data and active != 'data' %}<div class="flash example">🧪 Você está vendo <strong>dados fictícios de exemplo</strong>. Para começar com os seus, vá em <a href="{{ url_for('data_page') }}">⚙️ Dados → Apagar tudo</a>.</div>{% endif %}

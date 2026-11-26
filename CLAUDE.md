@@ -17,7 +17,7 @@ Resume work from `docs/STATUS.md` and the current phase in `docs/PHASES.md`.
 
 ## Code quality
 - Stack: Python 3.12+ (machine has 3.15), Flask + Waitress, Jinja2, stdlib `sqlite3`, `openpyxl`, HTMX/ECharts vendored locally, `pytest`, `ruff`. No Node. Pinned in `Aplicativo/requirements*.txt`.
-- Layers: `web` (HTTP only) → `services` (rules, pure where possible) → `repositories` (SQL) → `db`. One parser module per source format, only formats found in the folder.
+- Layers: `web` (HTTP only) → `services` (rules, pure where possible) → `repositories` (SQL) → `db`. One parser module per source format (Nubank CSVs, OFX, generic CSV by column names).
 - Type hints, small functions, no speculative abstractions or dead code.
 - Numbered SQL migrations in `financas/db/migrations/`. FKs and CHECKs enforced. Multi-row writes atomic.
 - Automatic DB backup before schema migration, history migration, import and undo (keep last 30).

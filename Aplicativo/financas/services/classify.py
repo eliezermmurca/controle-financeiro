@@ -14,9 +14,8 @@ from datetime import date
 from financas.money import format_brl
 from financas.parsers.statement import ParsedStatement, StatementLine
 
-CARD = "nubank_card"
 AMOUNT_TOLERANCE = 15  # milli-reais (legacy ±0.015)
-DATE_WINDOW = {CARD: (-4, 1), "nubank_account": (-2, 1)}  # history date - statement date
+DATE_WINDOW = {"card": (-4, 1), "checking": (-2, 1)}  # history date - statement date
 SIMILARITY = 0.82
 
 _INSTALLMENT_RE = re.compile(r"\s*-\s*Parcela\s+(\d+)\s*/\s*(\d+)\s*$", re.I)
@@ -24,12 +23,16 @@ _NUPAY_RE = re.compile(r"\s*-\s*NuPay\s*$", re.I)
 _REFUND_RE = re.compile(r'^Estorno de "(.+?)"', re.I)
 _IOF_RE = re.compile(r'^IOF de "(.+)"$')
 _INVEST_RE = re.compile(r"^(Aplicação|Resgate)\b\s*(?:-\s*)?(.*)$", re.I)
-_IGNORE = {
-    CARD: [(r"^pagamento recebido", "Pagamento da fatura (entrada no cartão)")],
-    "nubank_account": [
-        (r"^pagamento de fatura", "Pagamento da fatura (os gastos vêm do extrato do cartão)"),
-        (r"^cr[eé]dito em conta$", "Crédito automático/rendimento"),
+_IGNORE_BY_KIND = {
+    "card": [
+        (r"^pagamento (recebido|efetuado|de fatura)", "Pagamento da fatura (entrada no cartão)")
     ],
+    "checking": [
+        (r"^pagamento de fatura", "Pagamento da fatura (os gastos vêm do extrato do cartão)"),
+    ],
+}
+_IGNORE_BY_FORMAT = {
+    "nubank_account": [(r"^cr[eé]dito em conta$", "Crédito automático/rendimento")],
 }
 
 
@@ -46,6 +49,7 @@ class Staged:
     file_name: str
     format: str
     account: str
+    account_kind: str
     line: StatementLine
     dedup_key: str
     rule_key: str
@@ -72,7 +76,7 @@ class Staged:
 
     @property
     def is_card(self) -> bool:
-        return self.format == CARD
+        return self.account_kind == "card"
 
     def skip(self, grp: str, note: str) -> None:
         self.grp, self.action = grp, "skip"
@@ -110,7 +114,7 @@ def stage_statement(parsed: ParsedStatement, file_name: str, aliases: set[str]) 
     occurrences: Counter = Counter()
     out = []
     for line in parsed.lines:
-        if parsed.format == CARD:
+        if parsed.account_kind == "card":
             occurrences[(line.date, line.amount_milli, line.text)] += 1
             out.append(_stage_card(parsed, file_name, line, occurrences))
         else:
@@ -141,6 +145,7 @@ def _stage_card(parsed, file_name, line: StatementLine, occurrences: Counter) ->
         file_name=file_name,
         format=parsed.format,
         account=parsed.account_name,
+        account_kind=parsed.account_kind,
         line=line,
         dedup_key=_fingerprint(parsed, line, occurrence),
         rule_key="CARTAO: " + normalize_key(name),
@@ -182,15 +187,24 @@ def _account_operation(text: str) -> tuple[str, str]:
     return "CONTA", "PIX"
 
 
+def _bank_key(parsed: ParsedStatement, line: StatementLine) -> str:
+    """Dedup key from the bank's own id; Nubank keeps its original key format."""
+    if not line.bank_id:
+        return _fingerprint(parsed, line, 1)
+    if parsed.format == "nubank_account":
+        return f"nubank:{line.bank_id}"
+    return f"id:{parsed.account_name}|{line.bank_id}|{line.date}|{line.amount_milli}"
+
+
 def _stage_account(parsed, file_name, line: StatementLine, aliases: set[str]) -> Staged:
     text = line.text
-    key = f"nubank:{line.bank_id}" if line.bank_id else _fingerprint(parsed, line, 1)
     base = dict(
         file_name=file_name,
         format=parsed.format,
         account=parsed.account_name,
+        account_kind=parsed.account_kind,
         line=line,
-        dedup_key=key,
+        dedup_key=_bank_key(parsed, line),
         date=line.date,
         amount_milli=line.amount_milli,
     )
@@ -226,7 +240,8 @@ def _stage_account(parsed, file_name, line: StatementLine, aliases: set[str]) ->
 
 
 def _apply_ignore(staged: Staged) -> None:
-    for pattern, reason in _IGNORE[staged.format]:
+    patterns = _IGNORE_BY_KIND[staged.account_kind] + _IGNORE_BY_FORMAT.get(staged.format, [])
+    for pattern, reason in patterns:
         if re.search(pattern, staged.line.text, re.I):
             staged.skip("ignored", reason)
             return
@@ -279,7 +294,7 @@ def _group_ok(row: Staged, entry: KnownEntry) -> bool:
 
 
 def _in_window(row: Staged, entry: KnownEntry) -> bool:
-    low, high = DATE_WINDOW[row.format]
+    low, high = DATE_WINDOW[row.account_kind]
     return low <= (entry.date - date.fromisoformat(row.date)).days <= high
 
 

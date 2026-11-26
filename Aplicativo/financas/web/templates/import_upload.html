@@ -3,7 +3,7 @@
 {% block content %}
 <header class="page-head">
   <h1>📥 Importar extratos</h1>
-  <p class="muted">Arraste os CSVs do Nubank (cartão e conta). Nada é gravado nos lançamentos antes de você revisar e confirmar.</p>
+  <p class="muted">Arraste os extratos: <strong>OFX</strong> de qualquer banco (Itaú, Bradesco, Santander, BB, Caixa, Inter, C6, Nubank…), CSV do Nubank ou um <strong>CSV</strong> com colunas de data, descrição e valor. Nada é gravado nos lançamentos antes de você revisar e confirmar.</p>
 </header>
 
 {% if pending %}
@@ -17,11 +17,30 @@
 
 <form class="card dropzone" id="dropzone" method="post" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf_token }}">
-  <p class="drop-title">📂 Solte os arquivos .csv aqui</p>
+  <p class="drop-title">📂 Solte os arquivos .csv ou .ofx aqui</p>
   <p class="muted">ou</p>
-  <input type="file" name="files" id="files" accept=".csv" multiple>
+  <input type="file" name="files" id="files" accept=".csv,.ofx,.txt" multiple>
+  <details class="account-choice">
+    <summary>🏦 Conta dos arquivos CSV de outros bancos</summary>
+    <p class="muted small">Arquivos do Nubank e OFX já dizem de qual conta são. Para os outros CSVs, diga a conta (ela é criada na primeira vez).</p>
+    <div class="row-form">
+      <input type="text" name="conta" list="dl-accounts" placeholder="Outra conta" maxlength="60" aria-label="Nome da conta">
+      <datalist id="dl-accounts">{% for a in accounts %}<option value="{{ a.name }}">{{ 'Cartão' if a.kind == 'card' else 'Conta' }}</option>{% endfor %}</datalist>
+      <select name="tipo_conta" aria-label="Tipo da conta"><option value="checking">Conta corrente</option><option value="card">Cartão de crédito</option></select>
+      <label class="check"><input type="checkbox" name="inverter" value="1"> compras aparecem positivas (inverter sinais)</label>
+    </div>
+  </details>
   <button type="submit" class="btn primary">Enviar para revisão</button>
 </form>
+
+<section class="card">
+  <h2>📄 Usar outro banco ou a sua planilha</h2>
+  <ul class="plain">
+    <li><strong>OFX (recomendado):</strong> Itaú, Bradesco, Santander, Banco do Brasil, Caixa, Inter, C6 e outros exportam o extrato em OFX ("Money 2000"). No internet banking, abra o extrato, escolha o período e procure <em>Exportar → OFX</em>.</li>
+    <li><strong>CSV:</strong> o app procura sozinho as colunas <em>Data</em>, <em>Descrição</em> (ou Histórico/Lançamento) e <em>Valor</em> (ou <em>Débito</em> e <em>Crédito</em>), com separador <code>;</code> ou <code>,</code>. Linhas de saldo e total ficam de fora e são avisadas.</li>
+    <li><strong>Sua planilha:</strong> copie as colunas para o <a href="{{ url_for('import_template') }}">⬇️ arquivo modelo</a> (valor negativo = saída de dinheiro) e salve como CSV.</li>
+  </ul>
+</section>
 
 <section class="card">
   <h2>🪪 Seus nomes nos extratos</h2>
@@ -49,6 +68,6 @@
   const input = document.getElementById("files");
   ["dragenter", "dragover"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add("over"); }));
   ["dragleave", "drop"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove("over"); }));
-  zone.addEventListener("drop", ev => { input.files = ev.dataTransfer.files; zone.submit(); });
+  zone.addEventListener("drop", ev => { input.files = ev.dataTransfer.files; });
 </script>
 {% endblock %}

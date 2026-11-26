@@ -9,6 +9,7 @@ from financas.money import parse_brl
 from financas.parsers.statement import StatementLine
 
 HEADER = ["date", "title", "amount"]
+KIND = "card"
 FORMAT = "nubank_card"
 ACCOUNT = "Nubank Cartão"
 

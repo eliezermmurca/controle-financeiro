@@ -11,8 +11,8 @@ from datetime import datetime
 from pathlib import Path
 
 from financas.db import backup, transaction
-from financas.parsers.detect import parse_statement
-from financas.parsers.statement import StatementError
+from financas.parsers.detect import EXTENSIONS, parse_statement
+from financas.parsers.statement import AccountChoice, StatementError
 from financas.repositories import assets as assets_repo
 from financas.repositories import ingest
 from financas.repositories import statements as repo
@@ -28,20 +28,37 @@ class StageResult:
 
 
 def stage_upload(
-    conn: sqlite3.Connection, files: list[tuple[str, bytes]], now: datetime
+    conn: sqlite3.Connection,
+    files: list[tuple[str, bytes]],
+    now: datetime,
+    account: AccountChoice | None = None,
 ) -> StageResult:
-    """Parse and classify uploaded CSVs into a pending batch for on-screen review."""
+    """Parse and classify uploaded statements into a pending batch for on-screen review.
+
+    `account` names the account for files that do not carry one (generic CSV).
+    Rows a parser leaves out (balances, totals) come back as warnings.
+    """
     errors, parsed = [], []
     for name, data in files:
-        if not name.lower().endswith(".csv"):
-            errors.append(f"{name}: só arquivos .csv são aceitos")
+        if not name.lower().endswith(EXTENSIONS):
+            errors.append(f"{name}: só arquivos .csv, .ofx ou .txt são aceitos")
         elif len(data) > MAX_FILE_BYTES:
             errors.append(f"{name}: arquivo maior que 2 MB")
         else:
             try:
-                parsed.append((name, data, parse_statement(name, data)))
+                statement = parse_statement(name, data, account)
             except StatementError as exc:
                 errors.append(str(exc))
+                continue
+            existing = repo.account_kind(conn, statement.account_name)
+            if existing not in (None, statement.account_kind):
+                errors.append(
+                    f"{name}: a conta '{statement.account_name}' já existe como "
+                    f"{'cartão' if existing == 'card' else 'conta corrente'}; escolha outro nome"
+                )
+                continue
+            parsed.append((name, data, statement))
+            errors.extend(statement.warnings)
     if not parsed:
         return StageResult(None, errors or ["Nenhum arquivo enviado."])
 
@@ -61,6 +78,8 @@ def stage_upload(
                 rows.append(staged)
                 raw_ids.append(ids[staged.line.row_number])
         _classify(conn, rows)
+        for _, _, statement in parsed:
+            repo.ensure_account(conn, statement.account_name, statement.account_kind)
         accounts = repo.account_ids(conn)
         for position, (staged, raw_id) in enumerate(zip(rows, raw_ids, strict=True)):
             repo.insert_staged(conn, batch_id, raw_id, position, staged, accounts[staged.account])

@@ -21,6 +21,14 @@ echo Instalando dependencias...
 copy /y requirements.txt "%VENV%\requirements.installed" >nul
 
 :run
+rem Desktop shortcut that opens the app in the background, with the app icon (created once).
+powershell -NoProfile -Command "$l = Join-Path ([Environment]::GetFolderPath('Desktop')) ('Finan' + [char]0xE7 + 'as.lnk'); if (-not (Test-Path $l)) { $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l); $s.TargetPath = '%VENV%\Scripts\pythonw.exe'; $s.Arguments = '-m financas.launcher'; $s.WorkingDirectory = '%CD%'; $s.IconLocation = '%CD%\financas\web\static\favicon.ico'; $s.Description = 'Controle financeiro pessoal'; $s.Save() }" >nul 2>nul
+if "%~1"=="--console" goto console
+rem Runs without a window; stop it from the app menu (Encerrar app).
+start "" "%VENV%\Scripts\pythonw.exe" -m financas.launcher
+exit /b 0
+
+:console
 "%VPY%" -m financas.cli start
 if errorlevel 1 goto erro
 exit /b 0

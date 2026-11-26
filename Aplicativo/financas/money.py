@@ -48,6 +48,41 @@ def parse_dot_decimal(text: str) -> int:
     return to_milli(compact)
 
 
+_THOUSANDS_DOT_RE = re.compile(r"^\d{1,3}(\.\d{3})+$")
+_PLAIN_RE = re.compile(r"^\d+([.,]\d{1,3})?$")
+
+
+def parse_bank_amount(text: str) -> int:
+    """Parse amounts as banks export them into milli-reais.
+
+    Accepts pt-BR ('-1.234,56') and dot-decimal ('-1234.56', '1,234.56') styles, 'R$',
+    a trailing D/C (debit/credit) or minus sign, and parentheses for negatives. A lone dot
+    followed by exactly three digits ('1.500') is a thousands separator.
+    """
+    compact = re.sub(r"\s+", "", text.replace("R$", ""))  # \s also matches NBSP
+    negative = False
+    if compact[-1:].upper() in ("D", "C"):
+        negative = compact[-1].upper() == "D"
+        compact = compact[:-1]
+    if compact.startswith("(") and compact.endswith(")"):
+        negative, compact = True, compact[1:-1]
+    if compact.endswith("-"):
+        negative, compact = True, compact[:-1]
+    if compact[:1] in ("-", "+"):
+        negative, compact = negative or compact[0] == "-", compact[1:]
+    if "," in compact and "." in compact:
+        decimal_sep = "," if compact.rfind(",") > compact.rfind(".") else "."
+        thousands = "." if decimal_sep == "," else ","
+        compact = compact.replace(thousands, "").replace(decimal_sep, ".")
+    elif _THOUSANDS_DOT_RE.match(compact):
+        compact = compact.replace(".", "")
+    compact = compact.replace(",", ".")
+    if not _PLAIN_RE.match(compact):
+        raise ValueError(f"valor em formato inválido: {text!r}")
+    milli = to_milli(compact)
+    return -milli if negative else milli
+
+
 def milli_to_decimal(milli: int) -> Decimal:
     return Decimal(milli) / MILLI
 

@@ -296,3 +296,8 @@ html[data-privacy="on"] input[inputmode="decimal"] {
 html[data-privacy="on"] .chart svg text { filter: blur(4px); }
 html[data-privacy="on"] .money { transition: filter .2s; }
 html[data-privacy="on"] .sidebar .privacy-toggle { border-color: var(--accent); color: var(--accent); }
+.account-choice { width: 100%; max-width: 720px; text-align: left; margin: 4px 0; }
+.account-choice .row-form { flex-wrap: wrap; margin-top: 8px; }
+label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.shutdown-form { margin-top: 6px; }
+.shutdown-form .btn { width: 100%; }

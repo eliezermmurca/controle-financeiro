@@ -49,6 +49,19 @@ def account_ids(conn: sqlite3.Connection) -> dict[str, int]:
     return {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM account")}
 
 
+def accounts(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute("SELECT name, kind FROM account ORDER BY name").fetchall()
+
+
+def account_kind(conn: sqlite3.Connection, name: str) -> str | None:
+    row = conn.execute("SELECT kind FROM account WHERE name = ?", (name,)).fetchone()
+    return row["kind"] if row else None
+
+
+def ensure_account(conn: sqlite3.Connection, name: str, kind: str) -> None:
+    conn.execute("INSERT OR IGNORE INTO account (name, kind) VALUES (?, ?)", (name, kind))
+
+
 def self_aliases(conn: sqlite3.Connection) -> list[str]:
     return [r["name"] for r in conn.execute("SELECT name FROM self_alias ORDER BY name")]
 

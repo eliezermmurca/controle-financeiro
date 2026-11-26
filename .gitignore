@@ -2,6 +2,7 @@
 *.xlsx
 *.xls
 *.csv
+*.ofx
 *.db
 *.db-journal
 *.db-wal
@@ -20,6 +21,7 @@ Importar extratos.bat
 # Fictitious example statements shipped for trying the import
 !exemplos/
 !exemplos/*.csv
+!exemplos/*.ofx
 
 # Tooling
 .venv/

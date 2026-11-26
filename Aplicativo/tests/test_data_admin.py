@@ -57,10 +57,12 @@ def test_erase_backs_up_then_leaves_a_fresh_empty_schema(conn, tmp_path):
 
 def test_example_statements_stage_for_review(conn, tmp_path):
     data_admin.load_example(conn, tmp_path / "bk", TODAY)
-    files = [(p.name, p.read_bytes()) for p in sorted(EXAMPLES.glob("*.csv"))]
-    assert len(files) == 2
+    names = ["Nubank_2026-12-05.csv", "NU_conta_2026-11.csv", "extrato_exemplo.ofx",
+             "extrato_outro_banco.csv", "modelo_importacao.csv"]  # fmt: skip
+    files = [(n, (EXAMPLES / n).read_bytes()) for n in names]
     staged = importer.stage_upload(conn, files, datetime(2026, 11, 26))
-    assert staged.errors == [] and staged.batch_id is not None
+    assert staged.batch_id is not None
+    assert all("deixada de fora" in e for e in staged.errors)  # only balance-row warnings
     kinds = dict(conn.execute(
         "SELECT kind, count(*) FROM staged_row WHERE batch_id = ? GROUP BY kind",
         (staged.batch_id,),

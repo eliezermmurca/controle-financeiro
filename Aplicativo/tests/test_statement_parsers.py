@@ -32,7 +32,7 @@ def test_account_file_detected_with_bank_ids():
 
 
 def test_unknown_header_rejected():
-    with pytest.raises(StatementError, match="formato não reconhecido"):
+    with pytest.raises(StatementError, match="não encontrei o cabeçalho"):
         parse_statement("x.csv", b"a,b\n1,2\n")
 
 
@@ -44,8 +44,8 @@ def test_bad_rows_reject_whole_file_listing_every_row():
     assert "linha 3" in str(exc.value) and "linha 4" in str(exc.value)
 
 
-def test_non_utf8_and_empty_files_rejected():
-    with pytest.raises(StatementError, match="UTF-8"):
+def test_unreadable_and_empty_files_rejected():
+    with pytest.raises(StatementError, match="não encontrei o cabeçalho"):
         parse_statement("x.csv", "Data,Valor\n".encode("utf-16"))
     with pytest.raises(StatementError, match="nenhum lançamento"):
         parse_statement("x.csv", b"date,title,amount\n")
